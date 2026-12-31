@@ -25,6 +25,13 @@ namespace FizzForever.View
         /// <summary>How far a billboard has to tilt towards the camera, in degrees.</summary>
         public const float SpriteTilt = 90f - CameraPitch;
 
+        /// <summary>
+        /// The camera sits in front of the arena (positive Z) and has to look back
+        /// at it, so it is turned 180 degrees around Y after it is pitched down.
+        /// Pitching by -CameraPitch instead points the camera at the sky.
+        /// </summary>
+        public static Quaternion CameraRotation => Quaternion.Euler(CameraPitch, 180f, 0f);
+
         public Transform ProjectileRoot { get; private set; }
         public Transform EffectRoot { get; private set; }
         public Transform ActorRoot { get; private set; }

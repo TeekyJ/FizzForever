@@ -129,7 +129,7 @@ namespace FizzForever.View
             }
 
             transform.position = cameraPosition;
-            transform.rotation = Quaternion.Euler(-GameWorld.CameraPitch, 0f, 0f);
+            transform.rotation = GameWorld.CameraRotation;
 
             _fovPunch = Mathf.Max(0f, _fovPunch - dt * 3f);
             _camera.fieldOfView = BaseFieldOfView + _fovPunch + _shake * 1.5f;

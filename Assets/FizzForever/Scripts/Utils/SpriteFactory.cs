@@ -11,6 +11,9 @@ namespace FizzForever.Utils
     {
         public const float PixelsPerUnit = 64f;
 
+        /// <summary>Edge length of the solid white sprite, in pixels.</summary>
+        private const int WhitePixelSize = 8;
+
         private static Sprite _white;
         private static Sprite _rounded;
         private static Sprite _circle;
@@ -34,10 +37,16 @@ namespace FizzForever.Utils
         {
             get
             {
-                if (_white == null) _white = CreateSolid(8, Color.white);
+                if (_white == null) _white = CreateSolid(WhitePixelSize, Color.white);
                 return _white;
             }
         }
+
+        /// <summary>
+        /// Size of the white sprite in world units. The sprite is a solid
+        /// square, so a single stretched copy of it covers any area.
+        /// </summary>
+        public static float WhiteSize => WhitePixelSize / PixelsPerUnit;
 
         /// <summary>Rounded white square, used for UI panels and buttons.</summary>
         public static Sprite Rounded

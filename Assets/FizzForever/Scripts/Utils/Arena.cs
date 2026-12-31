@@ -64,7 +64,17 @@ namespace FizzForever.Utils
             renderer.sortingOrder = -100;
             renderer.color = Color.white;
 
-            // Neon grid on top of the ground.
+            // Soft blue wash on top of the ground. The grid lines themselves are
+            // baked into the ground texture, so this layer only tints it.
+            //
+            // This used to be a tiled sprite renderer. The white sprite is 8x8
+            // pixels (0.125 units at 64 pixels per unit), so tiling it over the
+            // 116 unit wide arena asked Unity for 928 x 928 tiles: 3,444,736
+            // vertices and 5,167,104 indices, far past the 16 bit limit of the
+            // sprite mesh. Unity refused to build it and logged "Cannot
+            // generate 9 slice most likely because the size is too big".
+            // Tiling a solid texture only ever produced a flat wash anyway, so a
+            // single stretched quad looks the same and costs four vertices.
             GameObject grid = new GameObject("Grid");
             grid.transform.SetParent(ground.transform, false);
             grid.transform.localPosition = new Vector3(0f, 0f, 0.01f);
@@ -72,9 +82,10 @@ namespace FizzForever.Utils
             gridRenderer.sprite = SpriteFactory.White;
             gridRenderer.color = new Color(0.55f, 0.85f, 1f, 0.05f);
             gridRenderer.sortingOrder = -99;
-            gridRenderer.drawMode = SpriteDrawMode.Tiled;
-            gridRenderer.size = new Vector2(HalfSize * 2f, HalfSize * 2f);
-            gridRenderer.tileMode = SpriteTileMode.Continuous;
+            gridRenderer.drawMode = SpriteDrawMode.Simple;
+
+            float washScale = HalfSize * 2f / SpriteFactory.WhiteSize;
+            grid.transform.localScale = new Vector3(washScale, washScale, 1f);
         }
 
         private void BuildWalls()

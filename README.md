@@ -7,6 +7,16 @@ fight, and you climb a collection and a set of permanent upgrades between runs.
 The whole game is built at runtime from a single component in the scene, so there is nothing to
 set up: open `Assets/Scenes/Main.unity` and press play.
 
+### Quick start (for beginners)
+
+1. In Unity, open **`Assets/Scenes/Main.unity`** (double click it in the Project window). This is
+   the only scene the game uses.
+2. Press the **Play** button at the top of the editor.
+3. You will see the title screen. Click **PLAY** to start a run. Your fighter is in the arena behind
+   the menu, so you can see it before you start.
+
+Ignore `Assets/_Recovery/`. It is a leftover backup scene that the game does not use.
+
 ---
 
 ## Controls

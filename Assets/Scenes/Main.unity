@@ -397,3 +397,10 @@ MonoBehaviour:
   ArenaHalfSize: 58
   ObstacleCount: 16
   PlayerStartHealth: 140
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots:
+  - {fileID: 519420032}
+  - {fileID: 619394802}
+  - {fileID: 1749300112}

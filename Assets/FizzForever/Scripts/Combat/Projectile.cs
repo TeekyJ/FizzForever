@@ -62,7 +62,7 @@ namespace FizzForever.Combat
             if (_renderer != null)
             {
                 _renderer.color = tint;
-                _renderer.sortingOrder = 250;
+                _renderer.sortingOrder = 350;
             }
 
             Transform body = transform.Find("Body");

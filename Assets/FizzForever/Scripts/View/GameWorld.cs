@@ -25,6 +25,36 @@ namespace FizzForever.View
         /// <summary>How far a billboard has to tilt towards the camera, in degrees.</summary>
         public const float SpriteTilt = 90f - CameraPitch;
 
+        /// <summary>
+        /// The rotation the game camera has to use.
+        ///
+        /// The camera sits south of the player, on the +Z side of the tilted
+        /// world, and looks north (gameplay +Y) and downwards. A camera that
+        /// only pitches down would look at +Z, away from the arena, so the
+        /// yaw has to be 180 degrees as well.
+        /// </summary>
+        public static Quaternion CameraRotation => Quaternion.Euler(CameraPitch, 180f, 0f);
+
+        // ------------------------------------------------------------------ //
+        // Sorting
+        // ------------------------------------------------------------------ //
+
+        /// <summary>Sorting order base for everything that lies on the ground.</summary>
+        public const int GroundOrderBase = 0;
+
+        /// <summary>Sorting order base for everything that stands up on the ground.</summary>
+        public const int StandingOrderBase = 200;
+
+        /// <summary>
+        /// The sorting order of something that sits at the given gameplay
+        /// position. The camera looks north, so a bigger y means further away
+        /// and has to be drawn first.
+        /// </summary>
+        public static int DepthOrder(int baseOrder, Vector2 position)
+        {
+            return baseOrder - Mathf.RoundToInt(position.y);
+        }
+
         public Transform ProjectileRoot { get; private set; }
         public Transform EffectRoot { get; private set; }
         public Transform ActorRoot { get; private set; }
@@ -106,7 +136,12 @@ namespace FizzForever.View
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            // The world root is already rotated by -90 degrees, which turns the
+            // gameplay plane into the ground plane. An identity rotation here
+            // therefore lies the sprite flat on the ground; rotating it again
+            // would stand it up like a wall.
+            go.transform.localRotation = Quaternion.identity;
             go.transform.localPosition = new Vector3(0f, 0f, height);
             return go.transform;
         }

@@ -87,7 +87,7 @@ namespace FizzForever.Player
             SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = SpriteFactory.Slash;
             renderer.color = crit ? new Color(1f, 0.85f, 0.3f) : SlashColor;
-            renderer.sortingOrder = 260;
+            renderer.sortingOrder = 320;
 
             Slash slash = go.AddComponent<Slash>();
             slash.Play(direction);

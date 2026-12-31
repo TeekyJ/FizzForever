@@ -92,7 +92,7 @@ namespace FizzForever.Enemies
 
             BodyRenderer = billboard.gameObject.AddComponent<SpriteRenderer>();
             BodyRenderer.sprite = sprite;
-            BodyRenderer.sortingOrder = 100;
+            BodyRenderer.sortingOrder = GameWorld.StandingOrderBase;
 
             _baseColor = Data.Kind switch
             {
@@ -111,7 +111,7 @@ namespace FizzForever.Enemies
             _shadowRenderer = shadow.gameObject.AddComponent<SpriteRenderer>();
             _shadowRenderer.sprite = SpriteFactory.Shadow;
             _shadowRenderer.color = new Color(0f, 0f, 0f, 0.4f);
-            _shadowRenderer.sortingOrder = 99;
+            _shadowRenderer.sortingOrder = GameWorld.GroundOrderBase;
 
             // Ring that lights up when the player targets this enemy.
             Transform selection = GameWorld.Instance != null
@@ -121,7 +121,7 @@ namespace FizzForever.Enemies
             _selectionRenderer = selection.gameObject.AddComponent<SpriteRenderer>();
             _selectionRenderer.sprite = SpriteFactory.Ring;
             _selectionRenderer.color = new Color(1f, 0.45f, 0.45f, 0.85f);
-            _selectionRenderer.sortingOrder = 98;
+            _selectionRenderer.sortingOrder = GameWorld.GroundOrderBase + 1;
             _selectionRenderer.enabled = false;
 
             if (!Data.IsBoss)
@@ -226,11 +226,18 @@ namespace FizzForever.Enemies
             {
                 float bob = Mathf.Sin(_bobTime) * 0.06f;
                 BodyRenderer.transform.localPosition = new Vector3(0f, 0f, 0.5f * Data.Scale + bob);
-                BodyRenderer.sortingOrder = 100 + Mathf.RoundToInt(Position.y * 4f);
+                BodyRenderer.sortingOrder = GameWorld.DepthOrder(GameWorld.StandingOrderBase, Position);
+            }
+
+            if (_shadowRenderer != null)
+            {
+                _shadowRenderer.sortingOrder = GameWorld.DepthOrder(GameWorld.GroundOrderBase, Position);
             }
 
             if (_selectionRenderer != null)
             {
+                _selectionRenderer.sortingOrder = GameWorld.DepthOrder(GameWorld.GroundOrderBase, Position) + 1;
+
                 bool targeted = player.Input != null && player.Input.AttackTarget == this;
                 if (_selectionRenderer.enabled != targeted)
                 {

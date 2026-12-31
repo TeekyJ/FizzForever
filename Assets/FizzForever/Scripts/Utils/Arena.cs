@@ -61,7 +61,7 @@ namespace FizzForever.Utils
 
             SpriteRenderer renderer = ground.AddComponent<SpriteRenderer>();
             renderer.sprite = CreateGroundSprite(HalfSize * 2f);
-            renderer.sortingOrder = -100;
+            renderer.sortingOrder = -1000;
             renderer.color = Color.white;
 
             // Neon grid on top of the ground.
@@ -71,7 +71,7 @@ namespace FizzForever.Utils
             SpriteRenderer gridRenderer = grid.AddComponent<SpriteRenderer>();
             gridRenderer.sprite = SpriteFactory.White;
             gridRenderer.color = new Color(0.55f, 0.85f, 1f, 0.05f);
-            gridRenderer.sortingOrder = -99;
+            gridRenderer.sortingOrder = -999;
             gridRenderer.drawMode = SpriteDrawMode.Tiled;
             gridRenderer.size = new Vector2(HalfSize * 2f, HalfSize * 2f);
             gridRenderer.tileMode = SpriteTileMode.Continuous;
@@ -96,7 +96,7 @@ namespace FizzForever.Utils
             SpriteRenderer renderer = wall.AddComponent<SpriteRenderer>();
             renderer.sprite = SpriteFactory.Rounded;
             renderer.color = color;
-            renderer.sortingOrder = -50;
+            renderer.sortingOrder = -900;
         }
 
         private void BuildObstacles(int count)
@@ -136,7 +136,7 @@ namespace FizzForever.Utils
             SpriteRenderer renderer = flat.gameObject.AddComponent<SpriteRenderer>();
             renderer.sprite = SpriteFactory.Rounded;
             renderer.color = new Color(0.16f, 0.12f, 0.3f, 0.95f);
-            renderer.sortingOrder = -10;
+            renderer.sortingOrder = GameWorld.DepthOrder(GameWorld.GroundOrderBase, obstacle.Position);
 
             float scale = obstacle.Radius * 2f;
             flat.localScale = new Vector3(scale, scale, 1f);
@@ -151,7 +151,7 @@ namespace FizzForever.Utils
             SpriteRenderer rimRenderer = rim.gameObject.AddComponent<SpriteRenderer>();
             rimRenderer.sprite = SpriteFactory.Rounded;
             rimRenderer.color = new Color(0.6f, 0.4f, 1f, 0.55f);
-            rimRenderer.sortingOrder = -9;
+            rimRenderer.sortingOrder = GameWorld.DepthOrder(GameWorld.GroundOrderBase, obstacle.Position) - 10;
         }
 
         /// <summary>Creates the ground texture with a grid and a soft vignette.</summary>

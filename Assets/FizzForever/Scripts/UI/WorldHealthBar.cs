@@ -32,7 +32,7 @@ namespace FizzForever.UI
             SpriteRenderer backRenderer = back.AddComponent<SpriteRenderer>();
             backRenderer.sprite = SpriteFactory.White;
             backRenderer.color = backColor;
-            backRenderer.sortingOrder = 200;
+            backRenderer.sortingOrder = 300;
 
             GameObject fill = new GameObject("Fill");
             fill.transform.SetParent(billboard, false);
@@ -40,7 +40,7 @@ namespace FizzForever.UI
             SpriteRenderer fillRenderer = fill.AddComponent<SpriteRenderer>();
             fillRenderer.sprite = SpriteFactory.White;
             fillRenderer.color = fillColor;
-            fillRenderer.sortingOrder = 201;
+            fillRenderer.sortingOrder = 301;
 
             bar.Fill = fill.transform;
             bar._fillRenderer = fillRenderer;

@@ -29,7 +29,9 @@ namespace FizzForever.UI
             _root = UIFactory.CreateRect("MainMenu", transform);
             UIFactory.Stretch(_root);
 
-            Image background = UIFactory.CreateImage(_root, "Background", Utils.SpriteFactory.White, new Color(0.03f, 0.02f, 0.07f, 0.94f));
+            // The backdrop only dims the arena a little, the player has to see
+            // the game behind the menu.
+            Image background = UIFactory.CreateImage(_root, "Background", Utils.SpriteFactory.White, new Color(0.03f, 0.02f, 0.07f, 0.62f));
             UIFactory.Stretch((RectTransform)background.transform);
 
             BuildMainPanel();

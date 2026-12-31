@@ -58,8 +58,13 @@ namespace FizzForever.Player
             {
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.y += 1f;
                 if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) direction.y -= 1f;
-                if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x -= 1f;
-                if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) direction.x += 1f;
+
+                // The camera looks north, so the horizontal gameplay axis is
+                // mirrored on screen. The keys are turned with the screen, not
+                // with the gameplay coordinates, otherwise "D" would walk to
+                // the left.
+                if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) direction.x += 1f;
+                if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) direction.x -= 1f;
             }
 
             if (direction.sqrMagnitude > 0.0001f)

@@ -97,7 +97,7 @@ namespace FizzForever.Utils
 
             _renderer = billboard.gameObject.AddComponent<SpriteRenderer>();
             _renderer.sprite = SpriteFactory.Spark;
-            _renderer.sortingOrder = 300;
+            _renderer.sortingOrder = 400;
         }
 
         /// <summary>Starts the particle.</summary>
@@ -116,7 +116,7 @@ namespace FizzForever.Utils
             if (_renderer != null)
             {
                 _renderer.color = color;
-                _renderer.sortingOrder = 300;
+                _renderer.sortingOrder = 400;
             }
         }
 

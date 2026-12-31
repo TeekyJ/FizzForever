@@ -43,6 +43,7 @@ namespace FizzForever.Player
         private float _speedMultiplier = 1f;
         private float _speedTimer;
         private SpriteRenderer _bodyRenderer;
+        private SpriteRenderer _shadowRenderer;
 
         public void Initialize(PlayerInput input, PlayerHealth health, PlayerProgression progression,
             PlayerCombat combat, PlayerAbilities abilities, UpgradeManager upgrades)
@@ -75,7 +76,7 @@ namespace FizzForever.Player
 
             _bodyRenderer = billboard.gameObject.AddComponent<SpriteRenderer>();
             _bodyRenderer.sprite = SpriteFactory.Fish;
-            _bodyRenderer.sortingOrder = 100;
+            _bodyRenderer.sortingOrder = GameWorld.StandingOrderBase;
 
             Visual = billboard.gameObject.AddComponent<PlayerVisual>();
             Visual.Setup(_bodyRenderer, billboard, 0.55f);
@@ -84,10 +85,10 @@ namespace FizzForever.Player
                 ? GameWorld.Instance.CreateFlat(transform, "Shadow", 0.03f)
                 : transform;
 
-            SpriteRenderer shadowRenderer = shadow.gameObject.AddComponent<SpriteRenderer>();
-            shadowRenderer.sprite = SpriteFactory.Shadow;
-            shadowRenderer.color = new Color(0f, 0f, 0f, 0.45f);
-            shadowRenderer.sortingOrder = 99;
+            _shadowRenderer = shadow.gameObject.AddComponent<SpriteRenderer>();
+            _shadowRenderer.sprite = SpriteFactory.Shadow;
+            _shadowRenderer.color = new Color(0f, 0f, 0f, 0.45f);
+            _shadowRenderer.sortingOrder = GameWorld.GroundOrderBase;
 
             HealthBar = WorldHealthBar.Create(transform, 1.15f, 0.16f,
                 new Color(0.08f, 0.05f, 0.07f, 0.85f), new Color(0.35f, 0.9f, 0.42f), 1.3f);
@@ -274,8 +275,16 @@ namespace FizzForever.Player
 
         private void UpdateSorting()
         {
-            int order = 100 + Mathf.RoundToInt(Position.y * 4f);
-            if (_bodyRenderer != null) _bodyRenderer.sortingOrder = order;
+            Vector2 position = Position;
+            if (_bodyRenderer != null)
+            {
+                _bodyRenderer.sortingOrder = GameWorld.DepthOrder(GameWorld.StandingOrderBase, position);
+            }
+
+            if (_shadowRenderer != null)
+            {
+                _shadowRenderer.sortingOrder = GameWorld.DepthOrder(GameWorld.GroundOrderBase, position);
+            }
         }
 
         private void UpdateHealthBar()

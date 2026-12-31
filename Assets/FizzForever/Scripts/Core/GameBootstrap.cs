@@ -184,7 +184,7 @@ namespace FizzForever.Core
             camera.orthographicSize = 9f;
             camera.fieldOfView = 42f;
             camera.transform.position = new Vector3(0f, 24f, 31f);
-            camera.transform.rotation = Quaternion.Euler(-GameWorld.CameraPitch, 0f, 0f);
+            camera.transform.rotation = GameWorld.CameraRotation;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.03f, 0.02f, 0.06f, 1f);
             camera.nearClipPlane = 0.3f;

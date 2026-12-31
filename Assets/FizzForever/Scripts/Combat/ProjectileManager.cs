@@ -52,7 +52,7 @@ namespace FizzForever.Combat
 
             SpriteRenderer renderer = body.gameObject.AddComponent<SpriteRenderer>();
             renderer.sprite = SpriteFactory.Ring;
-            renderer.sortingOrder = 250;
+            renderer.sortingOrder = 350;
 
             go.AddComponent<Projectile>();
             return go;

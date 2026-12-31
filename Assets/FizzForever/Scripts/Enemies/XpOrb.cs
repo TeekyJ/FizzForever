@@ -70,7 +70,7 @@ namespace FizzForever.Enemies
 
                 SpriteRenderer renderer = billboard.gameObject.AddComponent<SpriteRenderer>();
                 renderer.sprite = SpriteFactory.Gem;
-                renderer.sortingOrder = 101;
+                renderer.sortingOrder = GameWorld.StandingOrderBase + 5;
                 orb._renderer = renderer;
             }
 
@@ -96,7 +96,7 @@ namespace FizzForever.Enemies
             {
                 float pulse = 1f + Mathf.Sin(_bob * 2f) * 0.12f;
                 _renderer.transform.localScale = new Vector3(pulse, pulse, 1f);
-                _renderer.sortingOrder = 101 + Mathf.RoundToInt(position.y * 4f);
+                _renderer.sortingOrder = GameWorld.DepthOrder(GameWorld.StandingOrderBase + 5, position);
             }
 
             PlayerController player = PlayerController.Instance;

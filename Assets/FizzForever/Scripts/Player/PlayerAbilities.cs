@@ -290,7 +290,7 @@ namespace FizzForever.Player
             SpriteRenderer renderer = vfx.AddComponent<SpriteRenderer>();
             renderer.sprite = SpriteFactory.Shark;
             renderer.color = new Color(1f, 0.45f, 0.5f);
-            renderer.sortingOrder = 270;
+            renderer.sortingOrder = 330;
 
             SharkEruptionVfx animation = vfx.AddComponent<SharkEruptionVfx>();
             animation.Play();

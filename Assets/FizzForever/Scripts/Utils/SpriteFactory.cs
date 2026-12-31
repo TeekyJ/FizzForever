@@ -680,8 +680,13 @@ namespace FizzForever.Utils
                 int maxX = Mathf.CeilToInt(x1 + 1f);
                 int minY = Mathf.FloorToInt(y0 - 1f);
                 int maxY = Mathf.CeilToInt(y1 + 1f);
-                float cx = Mathf.Clamp(x0 + radius, x0 + radius, x1 - radius);
-                float cy = Mathf.Clamp(y0 + radius, y0 + radius, y1 - radius);
+
+                // The shape is a rounded box, so the distance field has to be
+                // measured from the middle of the rectangle. Using the corner
+                // arc centre instead would draw the shape in the top left
+                // corner of the texture and leave the rest of it transparent.
+                float cx = (x0 + x1) * 0.5f;
+                float cy = (y0 + y1) * 0.5f;
                 for (int y = minY; y <= maxY; y++)
                 {
                     for (int x = minX; x <= maxX; x++)

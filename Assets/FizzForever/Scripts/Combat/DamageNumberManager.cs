@@ -67,7 +67,7 @@ namespace FizzForever.Combat
             text.color = Color.white;
 
             MeshRenderer meshRenderer = go.GetComponent<MeshRenderer>();
-            if (meshRenderer != null) meshRenderer.sortingOrder = 320;
+            if (meshRenderer != null) meshRenderer.sortingOrder = 420;
 
             return go;
         }

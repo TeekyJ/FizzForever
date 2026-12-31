@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FizzForever.Core;
 using FizzForever.Player;
+using FizzForever.View;
 using UnityEngine;
 
 namespace FizzForever.Enemies
@@ -19,21 +20,36 @@ namespace FizzForever.Enemies
         public float Gold { get; private set; }
 
         private SpriteRenderer _renderer;
-        private Vector2 _wander;
         private float _life;
         private float _bob;
         private bool _collected;
 
-        /// <summary>Drops an experience orb into the world.</summary>
-        public static void Spawn(Vector3 position, float value, int gold)
+        /// <summary>Parent used for the orbs, created lazily.</summary>
+        private static Transform Root
         {
-            if (_root == null)
+            get
             {
-                GameObject root = new GameObject("XpOrbs");
-                Object.DontDestroyOnLoad(root);
-                _root = root.transform;
-            }
+                if (_root == null)
+                {
+                    if (GameWorld.Instance != null)
+                    {
+                        _root = GameWorld.Instance.EffectRoot;
+                    }
+                    else
+                    {
+                        GameObject go = new GameObject("XpOrbs");
+                        Object.DontDestroyOnLoad(go);
+                        _root = go.transform;
+                    }
+                }
 
+                return _root;
+            }
+        }
+
+        /// <summary>Drops an experience orb into the world.</summary>
+        public static void Spawn(Vector2 position, float value, int gold)
+        {
             XpOrb orb = null;
             while (_free.Count > 0 && orb == null)
             {
@@ -44,17 +60,25 @@ namespace FizzForever.Enemies
             if (orb == null)
             {
                 GameObject go = new GameObject("XpOrb");
-                go.transform.SetParent(_root, false);
+                go.transform.SetParent(Root, false);
                 orb = go.AddComponent<XpOrb>();
-                SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+
+                Transform billboard = GameWorld.Instance != null
+                    ? GameWorld.Instance.CreateBillboard(go.transform, "Gem", 0.35f)
+                    : go.transform;
+
+                SpriteRenderer renderer = billboard.gameObject.AddComponent<SpriteRenderer>();
                 renderer.sprite = SpriteFactory.Gem;
-                renderer.sortingOrder = 8;
+                renderer.sortingOrder = 101;
                 orb._renderer = renderer;
             }
 
             orb.Value = value;
             orb.Gold = gold;
-            orb.transform.position = position;
+            orb._life = 0f;
+            orb._collected = false;
+            orb.transform.SetParent(Root, false);
+            GameWorld.SetLocal2D(orb.transform, position);
             orb.transform.localScale = Vector3.one * Random.Range(0.7f, 1f);
             orb.gameObject.SetActive(true);
             _active.Add(orb);
@@ -65,17 +89,19 @@ namespace FizzForever.Enemies
             _life += Time.deltaTime;
             _bob += Time.deltaTime * 4f;
 
+            Vector2 position = GameWorld.ToLocal2D(transform);
+
             if (_renderer != null)
             {
                 float pulse = 1f + Mathf.Sin(_bob * 2f) * 0.12f;
                 _renderer.transform.localScale = new Vector3(pulse, pulse, 1f);
-                _renderer.sortingOrder = 101 + Mathf.RoundToInt(-transform.position.y * 4f);
+                _renderer.sortingOrder = 101 + Mathf.RoundToInt(position.y * 4f);
             }
 
             PlayerController player = PlayerController.Instance;
             if (player == null) return;
 
-            Vector2 toPlayer = (Vector2)player.transform.position - (Vector2)transform.position;
+            Vector2 toPlayer = player.Position - position;
             float distance = toPlayer.magnitude;
             float pickupRadius = Mathf.Max(1.5f, player.Stats.PickupRadius);
 
@@ -83,14 +109,16 @@ namespace FizzForever.Enemies
             {
                 _collected = true;
                 float pull = Mathf.Clamp01(1f - distance / pickupRadius);
-                transform.position += (Vector3)(toPlayer.normalized * (6f + 10f * pull) * Time.deltaTime);
+                position += toPlayer.normalized * (6f + 10f * pull) * Time.deltaTime;
             }
 
-            if (distance <= 0.55f)
+            if (distance <= 0.6f)
             {
                 Collect(player);
                 return;
             }
+
+            GameWorld.SetLocal2D(transform, position);
 
             if (_life > 45f)
             {

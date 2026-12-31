@@ -104,12 +104,16 @@ namespace FizzForever.Progression
                 }, 4));
 
             Add(new UpgradeDefinition(
+                "tide", "Master of the Tide", "abilities recover 15% faster", UpgradeRarity.Rare,
+                s => s.AbilityCooldownReduction += 0.15f, 5));
+
+            Add(new UpgradeDefinition(
                 "banshee", "Banshee's Veil", "+12% chance to dodge attacks", UpgradeRarity.Rare,
                 s => s.DodgeChance = Mathf.Min(0.6f, s.DodgeChance + 0.12f), 4));
 
             Add(new UpgradeDefinition(
-                "range", "Rapid Firecannon", "+1.2 attack range", UpgradeRarity.Rare,
-                s => s.AttackRange += 1.2f, 5));
+                "range", "Harpoon Hook", "+0.45 melee reach", UpgradeRarity.Rare,
+                s => s.AttackRange += 0.45f, 5));
 
             // --- Epic -------------------------------------------------------
             Add(new UpgradeDefinition(

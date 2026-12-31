@@ -17,21 +17,13 @@ namespace FizzForever.Player
         private Vector3 _baseScale = Vector3.one;
         private float _baseHeight;
 
-        /// <summary>Creates the visual hierarchy of a character.</summary>
-        public static PlayerVisual Create(Transform parent, Sprite sprite, float bodyHeight)
+        /// <summary>Wires the visual up after the billboard was created.</summary>
+        public void Setup(SpriteRenderer renderer, Transform body, float baseHeight)
         {
-            GameObject visual = new GameObject("Visual");
-            visual.transform.SetParent(parent, false);
-
-            PlayerVisual component = visual.AddComponent<PlayerVisual>();
-            component.Renderer = visual.AddComponent<SpriteRenderer>();
-            component.Renderer.sprite = sprite;
-            component.Renderer.sortingOrder = 10;
-            component.Body = visual.transform;
-            component._baseScale = visual.transform.localScale;
-            component._baseHeight = bodyHeight;
-            visual.transform.localPosition = new Vector3(0f, bodyHeight, 0f);
-            return component;
+            Renderer = renderer;
+            Body = body;
+            _baseHeight = baseHeight;
+            _baseScale = body != null ? body.localScale : Vector3.one;
         }
 
         private void Update()
@@ -40,7 +32,9 @@ namespace FizzForever.Player
 
             _bobTime += Time.deltaTime * 9f;
             float bob = Mathf.Sin(_bobTime) * 0.07f;
-            Body.localPosition = new Vector3(0f, _baseHeight + bob, 0f);
+
+            // The height axis of a billboard is local Z, local Y stays on the floor.
+            Body.localPosition = new Vector3(0f, 0f, _baseHeight + bob);
 
             _squash = Mathf.Lerp(_squash, 0f, Time.deltaTime * 8f);
             float sx = 1f + _squash;

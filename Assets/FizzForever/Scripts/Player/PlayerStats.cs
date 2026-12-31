@@ -14,7 +14,7 @@ namespace FizzForever.Player
         public float Damage = 14f;
         public float AttackSpeed = 1.15f;
         public int ProjectileCount = 1;
-        public float AttackRange = 7.5f;
+        public float AttackRange = 1.6f;
         public int Pierce;
         public float AttackKnockback = 2.5f;
 

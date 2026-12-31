@@ -1,6 +1,7 @@
 using FizzForever.Combat;
 using FizzForever.Enemies;
 using FizzForever.Player;
+using FizzForever.Progression;
 using FizzForever.UI;
 using FizzForever.Utils;
 using FizzForever.View;
@@ -11,31 +12,34 @@ using UnityEngine.InputSystem.UI;
 namespace FizzForever.Core
 {
     /// <summary>
-    /// Builds the entire game at runtime. The scene only contains this component,
-    /// everything else (camera rig, arena, player, spawner, UI) is created here so
-    /// the project can be reset and rebuilt at any time.
+    /// Builds the entire game at runtime. The scene only contains this
+    /// component, everything else (camera rig, tilted world, arena, player,
+    /// spawner, UI) is created here so the project can be reset and rebuilt at
+    /// any time.
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
         public static GameBootstrap Instance { get; private set; }
 
         [Header("Arena")]
-        public float ArenaHalfSize = 58f;
-        public int ObstacleCount = 16;
+        public float ArenaHalfSize = 46f;
+        public int ObstacleCount = 14;
 
         [Header("Rules")]
         public float PlayerStartHealth = 140f;
 
         public CameraRig CameraRig { get; private set; }
+        public GameWorld World { get; private set; }
         public Arena Arena { get; private set; }
         public EnemySpawner Spawner { get; private set; }
         public HudController Hud { get; private set; }
         public LevelUpScreen LevelUpScreen { get; private set; }
         public GameOverScreen GameOverScreen { get; private set; }
+        public MainMenuScreen MainMenu { get; private set; }
         public Announcer Announcer { get; private set; }
-        public VirtualJoystick Joystick { get; private set; }
 
         private readonly System.Collections.Generic.List<GameObject> _spawned = new System.Collections.Generic.List<GameObject>();
+        private bool _menuOpen = true;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
@@ -57,6 +61,7 @@ namespace FizzForever.Core
             Instance = this;
             CreateSystems();
             Build();
+            OpenMenu();
         }
 
         private void OnDestroy()
@@ -83,6 +88,7 @@ namespace FizzForever.Core
             Time.timeScale = 1f;
 
             EnsureEventSystem();
+            BuildWorld();
             BuildCamera();
             BuildArena();
             BuildPlayer();
@@ -109,6 +115,33 @@ namespace FizzForever.Core
 
             GameManager.Instance.ResetRun();
             Build();
+            StartRun();
+        }
+
+        /// <summary>Starts a run from the main menu.</summary>
+        public void StartRun()
+        {
+            SetMenuVisible(false);
+            GameManager.Instance.SetState(GameState.Playing);
+        }
+
+        /// <summary>Opens the main menu again.</summary>
+        public void OpenMenu()
+        {
+            SetMenuVisible(true);
+        }
+
+        private void SetMenuVisible(bool visible)
+        {
+            _menuOpen = visible;
+            if (GameManager.Instance != null) GameManager.Instance.MenuOpen = visible;
+            if (MainMenu != null && MainMenu.Root != null) MainMenu.Root.gameObject.SetActive(visible);
+            if (visible && MainMenu != null) MainMenu.Refresh();
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.SetState(visible ? GameState.Paused : GameState.Playing);
+            }
         }
 
         private void EnsureEventSystem()
@@ -127,6 +160,14 @@ namespace FizzForever.Core
             }
         }
 
+        private void BuildWorld()
+        {
+            GameObject go = new GameObject("World");
+            go.transform.SetParent(transform, false);
+            World = go.AddComponent<GameWorld>();
+            _spawned.Add(go);
+        }
+
         private void BuildCamera()
         {
             Camera camera = Camera.main;
@@ -138,14 +179,15 @@ namespace FizzForever.Core
                 go.AddComponent<AudioListener>();
             }
 
-            camera.orthographic = true;
+            camera.orthographic = false;
             camera.orthographicSize = 9f;
-            camera.transform.position = new Vector3(0f, 0f, -10f);
-            camera.transform.rotation = Quaternion.identity;
+            camera.fieldOfView = 42f;
+            camera.transform.position = new Vector3(0f, 24f, 31f);
+            camera.transform.rotation = Quaternion.Euler(-GameWorld.CameraPitch, 0f, 0f);
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.04f, 0.07f, 0.11f, 1f);
+            camera.backgroundColor = new Color(0.03f, 0.02f, 0.06f, 1f);
             camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 100f;
+            camera.farClipPlane = 200f;
 
             CameraRig = camera.gameObject.GetComponent<CameraRig>();
             if (CameraRig == null) CameraRig = camera.gameObject.AddComponent<CameraRig>();
@@ -155,7 +197,7 @@ namespace FizzForever.Core
         private void BuildArena()
         {
             GameObject go = new GameObject("Arena");
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(World.GroundRoot, false);
             Arena = go.AddComponent<Arena>();
             Arena.Build(ArenaHalfSize, ObstacleCount);
             _spawned.Add(go);
@@ -164,20 +206,35 @@ namespace FizzForever.Core
         private void BuildPlayer()
         {
             GameObject go = new GameObject("Fizz");
-            go.transform.position = Vector3.zero;
+            go.transform.SetParent(World.ActorRoot, false);
 
             PlayerController controller = go.AddComponent<PlayerController>();
             PlayerInput input = go.AddComponent<PlayerInput>();
             PlayerHealth health = go.AddComponent<PlayerHealth>();
             PlayerProgression progression = go.AddComponent<PlayerProgression>();
             PlayerCombat combat = go.AddComponent<PlayerCombat>();
+            PlayerAbilities abilities = go.AddComponent<PlayerAbilities>();
             Progression.UpgradeManager upgrades = go.AddComponent<Progression.UpgradeManager>();
 
-            controller.Initialize(input, health, progression, combat, upgrades);
-            health.Initialize(PlayerStartHealth);
+            // The permanent upgrades and the selected fighter shape the run.
+            MetaProgression.ApplyTo(SaveSystem.Data, controller.Stats);
+
+            controller.Initialize(input, health, progression, combat, abilities, upgrades);
+            health.Initialize(Mathf.Max(1f, controller.Stats.MaxHealth));
             progression.Initialize(controller);
 
+            ApplyFighterColor();
+
             _spawned.Add(go);
+        }
+
+        private void ApplyFighterColor()
+        {
+            PlayerController player = PlayerController.Instance;
+            if (player == null || player.Visual == null || player.Visual.Renderer == null) return;
+
+            FighterDefinition fighter = MetaProgression.GetSelectedFighter(SaveSystem.Data);
+            if (fighter != null) player.Visual.Renderer.color = fighter.Color;
         }
 
         private void BuildSpawner()
@@ -211,13 +268,13 @@ namespace FizzForever.Core
             Announcer = canvasGo.AddComponent<Announcer>();
             LevelUpScreen = canvasGo.AddComponent<LevelUpScreen>();
             GameOverScreen = canvasGo.AddComponent<GameOverScreen>();
-            Joystick = canvasGo.AddComponent<VirtualJoystick>();
+            MainMenu = canvasGo.AddComponent<MainMenuScreen>();
 
             Hud.Initialize(this);
             Announcer.Initialize();
             LevelUpScreen.Initialize(this);
             GameOverScreen.Initialize(this);
-            Joystick.Initialize();
+            MainMenu.Initialize(this);
 
             _spawned.Add(canvasGo);
         }

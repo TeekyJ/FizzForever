@@ -93,9 +93,14 @@ namespace FizzForever.Core
             }
         }
 
+        /// <summary>True while the main menu is open, pauses are disabled then.</summary>
+        public bool MenuOpen { get; set; }
+
         /// <summary>Pauses and resumes the run.</summary>
         public void TogglePause()
         {
+            if (MenuOpen) return;
+
             if (State == GameState.Playing)
             {
                 SetState(GameState.Paused);
@@ -229,12 +234,15 @@ namespace FizzForever.Core
             }
         }
 
-        /// <summary>Ends the run and shows the result screen.</summary>
+        /// <summary>Ends the run, pays out the coins and shows the result screen.</summary>
         public void EndRun(bool victory)
         {
             if (State == GameState.GameOver || State == GameState.Victory) return;
 
             SetState(victory ? GameState.Victory : GameState.GameOver);
+
+            int coins = CalculateCoins(victory);
+            SaveProgress(coins, victory);
 
             RunSummary summary = new RunSummary
             {
@@ -243,10 +251,35 @@ namespace FizzForever.Core
                 Level = Level,
                 Gold = Gold,
                 BestStreak = BestStreak,
+                Coins = coins,
                 Victory = victory
             };
 
             RunEnded?.Invoke(summary);
+        }
+
+        /// <summary>The coins a finished run is worth.</summary>
+        public int CalculateCoins(bool victory)
+        {
+            int coins = Kills * 2 + Level * 4 + Mathf.FloorToInt(Elapsed * 0.4f);
+            if (victory) coins += 250;
+            return Mathf.RoundToInt(coins * Progression.MetaProgression.GetCoinMultiplier(SaveSystem.Data));
+        }
+
+        /// <summary>Stores the result of the run in the save file.</summary>
+        private void SaveProgress(int coins, bool victory)
+        {
+            SaveData data = SaveSystem.Data;
+
+            data.coins += coins;
+            data.totalRuns++;
+            data.totalKills += Kills;
+
+            if (Elapsed > data.bestTime) data.bestTime = Elapsed;
+            if (Level > data.bestLevel) data.bestLevel = Level;
+            if (BestStreak > data.bestStreak) data.bestStreak = BestStreak;
+
+            SaveSystem.Save();
         }
 
         /// <summary>Clears every stat so a new run can start from scratch.</summary>

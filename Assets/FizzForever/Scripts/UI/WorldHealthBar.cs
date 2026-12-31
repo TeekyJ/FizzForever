@@ -1,4 +1,5 @@
 using FizzForever.Utils;
+using FizzForever.View;
 using UnityEngine;
 
 namespace FizzForever.UI
@@ -15,16 +16,18 @@ namespace FizzForever.UI
         /// <summary>Creates a health bar as a child of the given parent.</summary>
         public static WorldHealthBar Create(Transform parent, float width, float height, Color backColor, Color fillColor, float offsetY)
         {
-            GameObject go = new GameObject("HealthBar");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, offsetY, 0f);
+            Transform billboard = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateBillboard(parent, "HealthBar", offsetY)
+                : parent;
 
-            WorldHealthBar bar = go.AddComponent<WorldHealthBar>();
+            billboard.localPosition = new Vector3(0f, 0f, offsetY);
+
+            WorldHealthBar bar = billboard.gameObject.AddComponent<WorldHealthBar>();
             bar.Width = width;
             bar.Height = height;
 
             GameObject back = new GameObject("Back");
-            back.transform.SetParent(go.transform, false);
+            back.transform.SetParent(billboard, false);
             back.transform.localScale = new Vector3(width, height, 1f);
             SpriteRenderer backRenderer = back.AddComponent<SpriteRenderer>();
             backRenderer.sprite = SpriteFactory.White;
@@ -32,7 +35,7 @@ namespace FizzForever.UI
             backRenderer.sortingOrder = 200;
 
             GameObject fill = new GameObject("Fill");
-            fill.transform.SetParent(go.transform, false);
+            fill.transform.SetParent(billboard, false);
             fill.transform.localScale = new Vector3(width, height * 0.72f, 1f);
             SpriteRenderer fillRenderer = fill.AddComponent<SpriteRenderer>();
             fillRenderer.sprite = SpriteFactory.White;

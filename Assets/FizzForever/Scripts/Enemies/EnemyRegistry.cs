@@ -53,6 +53,28 @@ namespace FizzForever.Enemies
             return best;
         }
 
+        /// <summary>Finds the enemy closest to a point, used when clicking on one.</summary>
+        public static EnemyController FindAt(Vector2 point, float radius)
+        {
+            EnemyController best = null;
+            float bestSqr = radius * radius;
+
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                EnemyController enemy = _enemies[i];
+                if (enemy == null || !enemy.IsAlive) continue;
+
+                Vector2 position = View.GameWorld.ToLocal2D(enemy.transform);
+                float sqr = (position - point).sqrMagnitude;
+                if (sqr > bestSqr) continue;
+
+                bestSqr = sqr;
+                best = enemy;
+            }
+
+            return best;
+        }
+
         /// <summary>Returns every enemy inside the given radius.</summary>
         public static List<EnemyController> FindInRadius(Vector3 origin, float radius, List<EnemyController> results)
         {

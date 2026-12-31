@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FizzForever.Core;
 using FizzForever.Enemies;
 using FizzForever.Player;
@@ -6,13 +7,14 @@ using UnityEngine.UI;
 
 namespace FizzForever.UI
 {
-    /// <summary>The heads up display: health, experience, timer, kills and gold.</summary>
+    /// <summary>The heads up display: health, experience, timer, kills and the ability bar.</summary>
     public class HudController : MonoBehaviour
     {
         private Text _timerText;
         private Text _levelText;
         private Text _killsText;
         private Text _goldText;
+        private Text _coinText;
         private Text _threatText;
         private Text _bossNameText;
         private Image _healthFill;
@@ -24,7 +26,11 @@ namespace FizzForever.UI
         private Text _pauseText;
         private RectTransform _pauseRoot;
 
-        private float _hintTimer = 6f;
+        private readonly List<Image> _abilityFills = new List<Image>();
+        private readonly List<Text> _abilityLabels = new List<Text>();
+        private readonly List<Ability> _abilityRefs = new List<Ability>();
+
+        private float _hintTimer = 8f;
 
         /// <summary>Builds the interface.</summary>
         public void Initialize(Core.GameBootstrap bootstrap)
@@ -92,7 +98,7 @@ namespace FizzForever.UI
 
             _bossBar.gameObject.SetActive(false);
 
-            // --- Kills and gold ---------------------------------------------
+            // --- Kills, gold and coins ---------------------------------------
             _killsText = UIFactory.CreateText(root, "Kills", "0 KILLS", 38, TextAnchor.UpperRight, Color.white);
             UIFactory.Place((RectTransform)_killsText.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(320f, 48f));
             UIFactory.AddOutline(_killsText, 2f);
@@ -101,9 +107,16 @@ namespace FizzForever.UI
             UIFactory.Place((RectTransform)_goldText.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -74f), new Vector2(320f, 36f));
             UIFactory.AddOutline(_goldText, 2f);
 
+            _coinText = UIFactory.CreateText(root, "Coins", "0 COINS", 24, TextAnchor.UpperRight, new Color(0.7f, 0.9f, 1f));
+            UIFactory.Place((RectTransform)_coinText.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-30f, -110f), new Vector2(320f, 32f));
+            UIFactory.AddOutline(_coinText, 2f);
+
+            // --- Ability bar --------------------------------------------------
+            BuildAbilityBar(root);
+
             // --- Hint --------------------------------------------------------
-            _hintText = UIFactory.CreateText(root, "Hint", "WASD or drag to move  -  the fish attacks on its own", 24, TextAnchor.LowerCenter, new Color(1f, 1f, 1f, 0.65f));
-            UIFactory.Place((RectTransform)_hintText.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(900f, 34f));
+            _hintText = UIFactory.CreateText(root, "Hint", "click an enemy to attack  -  click the ground to walk  -  Q W E R for abilities", 24, TextAnchor.LowerCenter, new Color(1f, 1f, 1f, 0.65f));
+            UIFactory.Place((RectTransform)_hintText.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(1100f, 34f));
             UIFactory.AddOutline(_hintText, 1f);
 
             // --- Pause overlay -------------------------------------------------
@@ -124,6 +137,62 @@ namespace FizzForever.UI
             {
                 GameManager.Instance.StateChanged += OnStateChanged;
             }
+        }
+
+        private void BuildAbilityBar(RectTransform root)
+        {
+            PlayerController player = PlayerController.Instance;
+            if (player == null || player.Abilities == null) return;
+
+            IReadOnlyList<Ability> abilities = player.Abilities.Abilities;
+
+            for (int i = 0; i < abilities.Count; i++)
+            {
+                Ability ability = abilities[i];
+                int index = i;
+
+                float x = -((abilities.Count - 1) * 96f) * 0.5f + i * 96f;
+
+                Image background = UIFactory.CreateImage(root, "Ability" + ability.Key, Utils.SpriteFactory.Rounded, new Color(0.1f, 0.12f, 0.2f, 0.9f));
+                UIFactory.Place((RectTransform)background.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-46f + x, 54f), new Vector2(80f, 80f));
+                background.raycastTarget = true;
+
+                Image glow = UIFactory.CreateImage(background.transform, "Glow", Utils.SpriteFactory.Rounded, ability.Color);
+                UIFactory.Stretch((RectTransform)glow.transform, 6f);
+                glow.raycastTarget = false;
+
+                Image cooldown = UIFactory.CreateImage(background.transform, "Cooldown", Utils.SpriteFactory.White, new Color(0f, 0f, 0f, 0.6f));
+                UIFactory.Stretch((RectTransform)cooldown.transform, 4f);
+                cooldown.type = Image.Type.Filled;
+                cooldown.fillMethod = Image.FillMethod.Radial360;
+                cooldown.fillOrigin = 2;
+                cooldown.fillAmount = 0f;
+                cooldown.raycastTarget = false;
+                _abilityFills.Add(cooldown);
+
+                Text label = UIFactory.CreateText(background.transform, "Key", ability.Key, 34, TextAnchor.MiddleCenter, Color.white);
+                UIFactory.Stretch((RectTransform)label.transform);
+                UIFactory.AddOutline(label, 2f);
+                _abilityLabels.Add(label);
+
+                Text name = UIFactory.CreateText(background.transform, "Name", ability.Name, 15, TextAnchor.UpperCenter, new Color(1f, 1f, 1f, 0.8f));
+                UIFactory.Place((RectTransform)name.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(200f, 24f));
+
+                Button button = background.gameObject.AddComponent<Button>();
+                button.targetGraphic = background;
+                button.onClick.AddListener(() => OnAbilityClicked(index));
+
+                _abilityRefs.Add(ability);
+            }
+        }
+
+        private void OnAbilityClicked(int index)
+        {
+            PlayerController player = PlayerController.Instance;
+            if (player == null || player.Abilities == null) return;
+            if (index < 0 || index >= _abilityRefs.Count) return;
+
+            player.Abilities.TryActivate(_abilityRefs[index]);
         }
 
         private void OnStateChanged(GameState state)
@@ -150,6 +219,7 @@ namespace FizzForever.UI
                 _timerText.text = FormatTime(game.Elapsed);
                 _killsText.text = game.Kills + " KILLS";
                 _goldText.text = game.Gold + " GOLD";
+                _coinText.text = SaveSystem.Data.coins + " COINS";
             }
 
             if (player != null && player.Health != null && player.Progression != null)
@@ -163,6 +233,7 @@ namespace FizzForever.UI
                 _shieldFill.gameObject.SetActive(shieldFraction > 0.01f);
             }
 
+            UpdateAbilityBar();
             UpdateBossBar();
             UpdateThreatText();
 
@@ -170,6 +241,23 @@ namespace FizzForever.UI
             {
                 _hintTimer -= Time.unscaledDeltaTime;
                 if (_hintTimer <= 0f && _hintText != null) _hintText.text = string.Empty;
+            }
+        }
+
+        private void UpdateAbilityBar()
+        {
+            for (int i = 0; i < _abilityRefs.Count && i < _abilityFills.Count; i++)
+            {
+                Ability ability = _abilityRefs[i];
+                Image fill = _abilityFills[i];
+                float fraction = ability.CooldownFraction;
+                fill.fillAmount = fraction;
+
+                if (_abilityLabels.Count > i && _abilityLabels[i] != null)
+                {
+                    Color color = ability.IsReady ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                    _abilityLabels[i].color = color;
+                }
             }
         }
 

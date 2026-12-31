@@ -1,5 +1,6 @@
 using FizzForever.Combat;
 using FizzForever.Core;
+using FizzForever.Enemies;
 using FizzForever.Progression;
 using FizzForever.UI;
 using FizzForever.Utils;
@@ -10,7 +11,8 @@ namespace FizzForever.Player
 {
     /// <summary>
     /// Moves the player around the arena, applies knockback and reacts to
-    /// incoming damage.
+    /// incoming damage. Movement follows the League of Legends scheme: the
+    /// player walks to the spot that was clicked.
     /// </summary>
     public class PlayerController : MonoBehaviour
     {
@@ -21,18 +23,29 @@ namespace FizzForever.Player
         public PlayerHealth Health { get; private set; }
         public PlayerProgression Progression { get; private set; }
         public PlayerCombat Combat { get; private set; }
+        public PlayerAbilities Abilities { get; private set; }
         public UpgradeManager Upgrades { get; private set; }
         public PlayerVisual Visual { get; private set; }
         public WorldHealthBar HealthBar { get; private set; }
 
         public Vector2 Velocity { get; private set; }
+        public Vector2 Position => GameWorld.ToLocal2D(transform);
         public float Radius => 0.45f * Stats.Size;
         public bool IsAlive => Health != null && Health.IsAlive;
 
-        private Vector2 _knockback;
-        private SpriteRenderer _shadowRenderer;
+        /// <summary>Set while the player is dashing, used by Urchin Strike.</summary>
+        public bool IsDashing => _dashTimer > 0f;
 
-        public void Initialize(PlayerInput input, PlayerHealth health, PlayerProgression progression, PlayerCombat combat, UpgradeManager upgrades)
+        private Vector2 _knockback;
+        private float _dashTimer;
+        private float _dashDamage;
+        private Vector2 _dashDirection;
+        private float _speedMultiplier = 1f;
+        private float _speedTimer;
+        private SpriteRenderer _bodyRenderer;
+
+        public void Initialize(PlayerInput input, PlayerHealth health, PlayerProgression progression,
+            PlayerCombat combat, PlayerAbilities abilities, UpgradeManager upgrades)
         {
             Instance = this;
 
@@ -40,9 +53,11 @@ namespace FizzForever.Player
             Health = health;
             Progression = progression;
             Combat = combat;
+            Abilities = abilities;
             Upgrades = upgrades;
 
             combat.Initialize(this);
+            abilities.Initialize(this);
             BuildVisuals();
 
             Health.Damaged += OnDamaged;
@@ -54,19 +69,28 @@ namespace FizzForever.Player
 
         private void BuildVisuals()
         {
-            Visual = PlayerVisual.Create(transform, SpriteFactory.Fish, 0.55f);
-            Visual.Renderer.color = Color.white;
+            Transform billboard = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateBillboard(transform, "Visual", 0.55f)
+                : transform;
 
-            GameObject shadow = new GameObject("Shadow");
-            shadow.transform.SetParent(transform, false);
-            shadow.transform.localPosition = new Vector3(0f, 0.06f, 0.2f);
-            shadow.transform.localScale = new Vector3(1.15f, 0.7f, 1f);
-            _shadowRenderer = shadow.AddComponent<SpriteRenderer>();
-            _shadowRenderer.sprite = SpriteFactory.Shadow;
-            _shadowRenderer.color = new Color(0f, 0f, 0f, 0.4f);
-            _shadowRenderer.sortingOrder = 1;
+            _bodyRenderer = billboard.gameObject.AddComponent<SpriteRenderer>();
+            _bodyRenderer.sprite = SpriteFactory.Fish;
+            _bodyRenderer.sortingOrder = 100;
 
-            HealthBar = WorldHealthBar.Create(transform, 1.1f, 0.16f, new Color(0.08f, 0.05f, 0.07f, 0.85f), new Color(0.35f, 0.9f, 0.4f), 1.25f);
+            Visual = billboard.gameObject.AddComponent<PlayerVisual>();
+            Visual.Setup(_bodyRenderer, billboard, 0.55f);
+
+            Transform shadow = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateFlat(transform, "Shadow", 0.03f)
+                : transform;
+
+            SpriteRenderer shadowRenderer = shadow.gameObject.AddComponent<SpriteRenderer>();
+            shadowRenderer.sprite = SpriteFactory.Shadow;
+            shadowRenderer.color = new Color(0f, 0f, 0f, 0.45f);
+            shadowRenderer.sortingOrder = 99;
+
+            HealthBar = WorldHealthBar.Create(transform, 1.15f, 0.16f,
+                new Color(0.08f, 0.05f, 0.07f, 0.85f), new Color(0.35f, 0.9f, 0.42f), 1.3f);
         }
 
         private void Update()
@@ -74,45 +98,90 @@ namespace FizzForever.Player
             float dt = Time.deltaTime;
             bool canMove = GameManager.Instance == null || GameManager.Instance.IsPlaying;
 
-            Vector2 direction = canMove && Input != null ? Input.MoveVector : Vector2.zero;
-            Vector2 movement = direction * Stats.MoveSpeed;
+            Vector2 position = Position;
+            Vector2 movement = Vector2.zero;
 
-            _knockback = Vector2.Lerp(_knockback, Vector2.zero, Mathf.Clamp01(dt * 7f));
+            if (canMove && !IsDashing)
+            {
+                movement = ComputeMovement(position, dt);
+            }
+            else if (IsDashing)
+            {
+                movement = _dashDirection * DashSpeed;
+            }
 
-            Vector2 position = (Vector2)transform.position + (movement + _knockback) * dt;
+            _speedTimer = Mathf.Max(0f, _speedTimer - dt);
+            if (_speedTimer <= 0f) _speedMultiplier = 1f;
+
+            Vector2 velocity = movement * _speedMultiplier + _knockback;
+            Vector2 next = position + velocity * dt;
 
             if (Arena.Instance != null)
             {
-                position = (Vector2)Arena.Instance.ClampToBounds(position, Radius);
-                position = (Vector2)Arena.Instance.PushOutOfObstacles(position, Radius);
+                next = (Vector2)Arena.Instance.ClampToBounds(next, Radius);
+                next = (Vector2)Arena.Instance.PushOutOfObstacles(next, Radius);
             }
 
-            transform.position = new Vector3(position.x, position.y, transform.position.z);
-            Velocity = movement;
+            GameWorld.SetLocal2D(transform, next);
+            Velocity = movement * _speedMultiplier;
 
-            if (Visual != null && direction.sqrMagnitude > 0.0001f)
+            if (_dashTimer > 0f)
             {
-                Visual.SetFacing(direction.x);
+                _dashTimer -= dt;
+                DamageDashEnemies();
+            }
+
+            if (Visual != null && movement.sqrMagnitude > 0.0001f)
+            {
+                Visual.SetFacing(movement.x);
             }
 
             UpdateSorting();
             UpdateHealthBar();
         }
 
-        private void UpdateSorting()
-        {
-            int order = 100 + Mathf.RoundToInt(-transform.position.y * 4f);
-            if (Visual != null && Visual.Renderer != null)
-            {
-                Visual.Renderer.sortingOrder = order;
-            }
-        }
+        /// <summary>Speed of the Urchin Strike dash.</summary>
+        public const float DashSpeed = 26f;
 
-        private void UpdateHealthBar()
+        private Vector2 ComputeMovement(Vector2 position, float dt)
         {
-            if (HealthBar == null || Health == null) return;
-            HealthBar.SetFill(Health.HealthFraction);
-            HealthBar.gameObject.SetActive(Health.HealthFraction < 0.999f);
+            if (Input == null) return Vector2.zero;
+
+            // Direct keyboard steering wins over every order.
+            if (Input.HasInput)
+            {
+                return Input.MoveVector * Stats.MoveSpeed;
+            }
+
+            // Chase the selected enemy, but only walk into melee range.
+            if (Input.HasAttackTarget)
+            {
+                Vector2 targetPosition = GameWorld.ToLocal2D(Input.AttackTarget.transform);
+                Vector2 toTarget = targetPosition - position;
+                float distance = toTarget.magnitude;
+
+                float stopDistance = Radius + Input.AttackTarget.Radius + 0.15f;
+                if (distance <= stopDistance) return Vector2.zero;
+
+                return toTarget / distance * Stats.MoveSpeed;
+            }
+
+            if (Input.HasMoveTarget)
+            {
+                Vector2 toTarget = Input.MoveTarget - position;
+                float distance = toTarget.magnitude;
+
+                if (distance <= 0.12f)
+                {
+                    Input.ClearMoveTarget();
+                    return Vector2.zero;
+                }
+
+                float speed = Mathf.Min(Stats.MoveSpeed, distance / Mathf.Max(dt, 0.0001f));
+                return toTarget / distance * speed;
+            }
+
+            return Vector2.zero;
         }
 
         /// <summary>Applies a knockback to the player.</summary>
@@ -120,6 +189,37 @@ namespace FizzForever.Player
         {
             float resist = Mathf.Clamp01(Stats.KnockbackResist);
             _knockback += direction.normalized * force * (1f - resist);
+        }
+
+        /// <summary>Starts the Urchin Strike dash.</summary>
+        public void StartDash(Vector2 direction, float damage, float duration)
+        {
+            _dashDirection = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
+            _dashDamage = damage;
+            _dashTimer = duration;
+        }
+
+        private void DamageDashEnemies()
+        {
+            var enemies = EnemyRegistry.FindInRadius(transform.position, 1.1f, new System.Collections.Generic.List<EnemyController>());
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                EnemyController enemy = enemies[i];
+                if (enemy == null || !enemy.IsAlive) continue;
+
+                Vector2 delta = Position - GameWorld.ToLocal2D(enemy.transform);
+                enemy.TakeDamage(new DamageInfo(_dashDamage, delta.normalized, transform, gameObject)
+                {
+                    Knockback = 4f
+                });
+            }
+        }
+
+        /// <summary>Temporarily boosts the movement speed.</summary>
+        public void BoostSpeed(float multiplier, float duration)
+        {
+            _speedMultiplier = Mathf.Max(_speedMultiplier, multiplier);
+            _speedTimer = Mathf.Max(_speedTimer, duration);
         }
 
         /// <summary>Called when an enemy projectile or a contact hit lands.</summary>
@@ -172,6 +272,19 @@ namespace FizzForever.Player
             }
         }
 
+        private void UpdateSorting()
+        {
+            int order = 100 + Mathf.RoundToInt(Position.y * 4f);
+            if (_bodyRenderer != null) _bodyRenderer.sortingOrder = order;
+        }
+
+        private void UpdateHealthBar()
+        {
+            if (HealthBar == null || Health == null) return;
+            HealthBar.SetFill(Health.HealthFraction);
+            HealthBar.gameObject.SetActive(Health.HealthFraction < 0.999f);
+        }
+
         private void OnDamaged(DamageInfo info, float remaining)
         {
             if (Visual != null) Visual.PlaySquash(0.3f);
@@ -190,10 +303,11 @@ namespace FizzForever.Player
         {
             if (Stats.Thorns <= 0f || info.Source == null) return;
 
-            Enemies.EnemyController attacker = info.Source.GetComponent<Enemies.EnemyController>();
+            EnemyController attacker = info.Source.GetComponent<EnemyController>();
             if (attacker == null || !attacker.IsAlive) return;
 
-            attacker.TakeDamage(new DamageInfo(info.Amount * Stats.Thorns, (info.Source.position - transform.position).normalized, transform, gameObject));
+            attacker.TakeDamage(new DamageInfo(info.Amount * Stats.Thorns,
+                (info.Source.position - transform.position).normalized, transform, gameObject));
         }
 
         private void OnHealthChanged(float current)
@@ -203,9 +317,9 @@ namespace FizzForever.Player
 
         private void OnDied(DamageInfo info)
         {
-            if (Visual != null && Visual.Renderer != null)
+            if (_bodyRenderer != null)
             {
-                Visual.Renderer.color = new Color(0.35f, 0.35f, 0.4f, 0.6f);
+                _bodyRenderer.color = new Color(0.35f, 0.35f, 0.4f, 0.6f);
             }
 
             if (HealthBar != null) HealthBar.SetVisible(false);

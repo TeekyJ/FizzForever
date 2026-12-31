@@ -18,6 +18,9 @@ namespace FizzForever.Utils
         private static Sprite _glow;
         private static Sprite _shadow;
         private static Sprite _spark;
+        private static Sprite _slash;
+        private static Sprite _shark;
+        private static Sprite _bubble;
         private static Sprite _gem;
         private static Sprite _arrow;
         private static Sprite _fish;
@@ -93,6 +96,36 @@ namespace FizzForever.Utils
             {
                 if (_spark == null) _spark = CreateSpark(48, Color.white);
                 return _spark;
+            }
+        }
+
+        /// <summary>The crescent used when the player strikes an enemy.</summary>
+        public static Sprite Slash
+        {
+            get
+            {
+                if (_slash == null) _slash = CreateSlash(96);
+                return _slash;
+            }
+        }
+
+        /// <summary>The shark of the ultimate ability.</summary>
+        public static Sprite Shark
+        {
+            get
+            {
+                if (_shark == null) _shark = CreateShark(128);
+                return _shark;
+            }
+        }
+
+        /// <summary>The bubble used for the shield effect.</summary>
+        public static Sprite Bubble
+        {
+            get
+            {
+                if (_bubble == null) _bubble = CreateBubble(96);
+                return _bubble;
             }
         }
 
@@ -175,7 +208,14 @@ namespace FizzForever.Utils
         {
             PixelCanvas canvas = new PixelCanvas(size, size);
             canvas.Rect(0f, 0f, size, size, color);
-            return Build(canvas, "solid");
+
+            Texture2D texture = canvas.ToTexture();
+            texture.wrapMode = TextureWrapMode.Repeat;
+
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f),
+                PixelsPerUnit, 0, SpriteMeshType.FullRect);
+            sprite.name = "FizzForever_solid";
+            return sprite;
         }
 
         /// <summary>Creates a rounded rectangle sprite.</summary>
@@ -300,6 +340,116 @@ namespace FizzForever.Utils
                 new Vector2(c - r, c - r)
             }, Color.white);
             return Build(canvas, "arrow");
+        }
+
+        /// <summary>Creates the crescent used for the melee slash.</summary>
+        public static Sprite CreateSlash(int size)
+        {
+            PixelCanvas canvas = new PixelCanvas(size, size);
+            float c = size * 0.5f;
+            float outer = size * 0.46f;
+            float inner = size * 0.24f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - c;
+                    float dy = y + 0.5f - c;
+                    float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                    float angle = Mathf.Atan2(dy, dx);
+
+                    // Only the upper right quarter of the ring is drawn.
+                    if (angle < 0.15f || angle > 1.45f) continue;
+
+                    float alpha = Mathf.Clamp01((outer - distance) / 2f) * Mathf.Clamp01((distance - inner) / 2f);
+                    alpha *= Mathf.Sin(Mathf.InverseLerp(0.15f, 1.45f, angle));
+                    if (alpha <= 0f) continue;
+
+                    canvas.Blend(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+
+            return Build(canvas, "slash");
+        }
+
+        /// <summary>Creates the shark that erupts during the ultimate.</summary>
+        public static Sprite CreateShark(int size)
+        {
+            PixelCanvas canvas = new PixelCanvas(size, size);
+            float c = size * 0.5f;
+            float r = size * 0.42f;
+
+            canvas.Ellipse(c, c - r * 0.25f, r * 0.9f, r * 0.62f, new Color(0.22f, 0.25f, 0.34f, 1f));
+
+            // Dorsal fin
+            canvas.Convex(new[]
+            {
+                new Vector2(c - r * 0.1f, c + r * 0.25f),
+                new Vector2(c + r * 0.25f, c + r * 1.05f),
+                new Vector2(c + r * 0.55f, c + r * 0.2f)
+            }, new Color(0.3f, 0.34f, 0.45f, 1f));
+
+            // Tail
+            canvas.Convex(new[]
+            {
+                new Vector2(c - r * 0.85f, c - r * 0.3f),
+                new Vector2(c - r * 1.35f, c + r * 0.15f),
+                new Vector2(c - r * 1.35f, c - r * 0.75f)
+            }, new Color(0.22f, 0.25f, 0.34f, 1f));
+
+            // Jaws
+            canvas.Convex(new[]
+            {
+                new Vector2(c + r * 0.55f, c - r * 0.15f),
+                new Vector2(c + r * 1.25f, c - r * 0.05f),
+                new Vector2(c + r * 0.75f, c - r * 0.6f)
+            }, new Color(0.85f, 0.9f, 1f, 1f));
+
+            // Teeth
+            for (int i = 0; i < 4; i++)
+            {
+                float t = i / 4f;
+                float x = Mathf.Lerp(c + r * 0.62f, c + r * 1.05f, t);
+                float y = Mathf.Lerp(c - r * 0.12f, c - r * 0.28f, t);
+                canvas.Convex(new[]
+                {
+                    new Vector2(x, y),
+                    new Vector2(x + r * 0.1f, y),
+                    new Vector2(x + r * 0.05f, y - r * 0.22f)
+                }, Color.white);
+            }
+
+            // Eye
+            canvas.Disc(c + r * 0.25f, c + r * 0.28f, r * 0.16f, Color.white);
+            canvas.Disc(c + r * 0.28f, c + r * 0.28f, r * 0.08f, new Color(0.9f, 0.2f, 0.2f));
+
+            return Build(canvas, "shark");
+        }
+
+        /// <summary>Creates the bubble used for the shield effect.</summary>
+        public static Sprite CreateBubble(int size)
+        {
+            PixelCanvas canvas = new PixelCanvas(size, size);
+            float c = size * 0.5f;
+            float r = size * 0.47f;
+
+            canvas.Disc(c, c, r, new Color(0.6f, 1f, 0.85f, 0.16f));
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - c;
+                    float dy = y + 0.5f - c;
+                    float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01((r - distance) / 2f) * Mathf.Clamp01((distance - (r - 4f)) / 2f);
+                    if (alpha <= 0f) continue;
+                    canvas.Blend(x, y, new Color(0.75f, 1f, 0.92f, alpha * 0.9f));
+                }
+            }
+
+            return Build(canvas, "bubble");
         }
 
         /// <summary>Creates the playable fish character.</summary>

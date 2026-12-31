@@ -1,13 +1,14 @@
 using FizzForever.Enemies;
 using FizzForever.Player;
 using FizzForever.Utils;
+using FizzForever.View;
 using UnityEngine;
 
 namespace FizzForever.Combat
 {
     /// <summary>
-    /// A travelling hit box. Used for the player's auto attack and for the
-    /// projectiles the caster enemies throw.
+    /// A travelling hit box. Used for the fish that Chum the Waters throws and
+    /// for the projectiles the caster enemies fire.
     /// </summary>
     public class Projectile : MonoBehaviour
     {
@@ -20,41 +21,57 @@ namespace FizzForever.Combat
         public bool Homing;
         public float HomingTurn = 6f;
         public bool EnemyBolt;
-        public Color Tint = Color.white;
+
+        [Header("Status effects")]
+        [Tooltip("Multiplier applied to the target speed while the effect lasts.")]
+        public float SlowMultiplier = 1f;
+        public float SlowDuration;
+        public float BurnDamagePerSecond;
 
         private SpriteRenderer _renderer;
         private Vector2 _direction = Vector2.right;
         private Transform _target;
         private float _life;
         private bool _spent;
+        private float _burnTime;
 
-        private void Awake()
-        {
-            _renderer = GetComponent<SpriteRenderer>();
-        }
+        /// <summary>The gameplay position of the projectile.</summary>
+        public Vector2 Position => GameWorld.ToLocal2D(transform);
 
         /// <summary>Configures and starts the projectile.</summary>
-        public void Launch(Vector2 direction, float speed, float damage, float lifetime, int pierce, Color tint, float scale, bool enemyBolt, bool homing = false, Transform target = null, float knockback = 2f)
+        public void Launch(Vector2 direction, float speed, float damage, float lifetime, int pierce, Color tint,
+            float scale, bool enemyBolt, bool homing = false, Transform target = null, float knockback = 2f,
+            float slowMultiplier = 1f, float slowDuration = 0f, float burnDamagePerSecond = 0f)
         {
             _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
             Speed = speed;
             Damage = damage;
             Lifetime = lifetime;
             Pierce = pierce;
-            Tint = tint;
             EnemyBolt = enemyBolt;
             Homing = homing;
             _target = target;
             Knockback = knockback;
+            SlowMultiplier = slowMultiplier;
+            SlowDuration = slowDuration;
+            BurnDamagePerSecond = burnDamagePerSecond;
             _life = lifetime;
             _spent = false;
+            _burnTime = 0f;
 
-            transform.localScale = new Vector3(scale, scale, 1f);
             if (_renderer != null)
             {
                 _renderer.color = tint;
                 _renderer.sortingOrder = 250;
             }
+
+            Transform body = transform.Find("Body");
+            if (body != null) body.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private void Awake()
+        {
+            _renderer = GetComponentInChildren<SpriteRenderer>();
         }
 
         private void Update()
@@ -69,20 +86,20 @@ namespace FizzForever.Combat
 
             if (Homing && _target != null)
             {
-                Vector2 toTarget = (Vector2)_target.position - (Vector2)transform.position;
+                Vector2 toTarget = GameWorld.ToLocal2D(_target) - Position;
                 if (toTarget.sqrMagnitude > 0.01f)
                 {
-                    Vector2 desired = toTarget.normalized;
-                    _direction = Vector2.RotateTowards(_direction, desired, HomingTurn * dt);
+                    _direction = Vector2.RotateTowards(_direction, toTarget.normalized, HomingTurn * dt);
                 }
             }
 
-            transform.position += (Vector3)(_direction * (Speed * dt));
+            Vector2 next = Position + _direction * (Speed * dt);
+            GameWorld.SetLocal2D(transform, next);
 
             if (Arena.Instance != null)
             {
                 float limit = Arena.Instance.HalfSize + 4f;
-                if (Mathf.Abs(transform.position.x) > limit || Mathf.Abs(transform.position.y) > limit)
+                if (Mathf.Abs(next.x) > limit || Mathf.Abs(next.y) > limit)
                 {
                     Despawn();
                     return;
@@ -95,14 +112,15 @@ namespace FizzForever.Combat
         private void CheckCollisions()
         {
             if (_spent) return;
-            Vector2 position = transform.position;
+            Vector2 position = Position;
 
             if (EnemyBolt)
             {
                 PlayerController player = PlayerController.Instance;
                 if (player == null) return;
+
                 float reach = Radius + player.Radius;
-                if (((Vector2)player.transform.position - position).sqrMagnitude <= reach * reach)
+                if (((Vector2)player.Position - position).sqrMagnitude <= reach * reach)
                 {
                     player.TakeHit(new DamageInfo(Damage, _direction, transform, gameObject));
                     Despawn();
@@ -117,14 +135,14 @@ namespace FizzForever.Combat
                 if (enemy == null || !enemy.IsAlive) continue;
 
                 float reach = Radius + enemy.Radius;
-                if (((Vector2)enemy.transform.position - position).sqrMagnitude > reach * reach) continue;
+                if (((Vector2)GameWorld.ToLocal2D(enemy.transform) - position).sqrMagnitude > reach * reach) continue;
 
                 enemy.TakeDamage(new DamageInfo(Damage, _direction, transform, gameObject)
                 {
                     Knockback = Knockback
                 });
 
-                TryChainLightning(position, Damage);
+                ApplyStatus(enemy);
 
                 if (Pierce <= 0)
                 {
@@ -136,32 +154,18 @@ namespace FizzForever.Combat
             }
         }
 
-        /// <summary>Chains the hit into nearby enemies when the player has the upgrade.</summary>
-        private void TryChainLightning(Vector2 position, float damage)
+        private void ApplyStatus(EnemyController enemy)
         {
-            PlayerController player = PlayerController.Instance;
-            if (player == null || player.Stats.ChainChance <= 0f) return;
-            if (Random.value > player.Stats.ChainChance) return;
+            if (enemy == null) return;
 
-            System.Collections.Generic.List<EnemyController> nearby =
-                EnemyRegistry.FindInRadius(position, 4.5f, new System.Collections.Generic.List<EnemyController>());
-
-            int hits = 0;
-            for (int i = 0; i < nearby.Count && hits < 3; i++)
+            if (SlowDuration > 0f && SlowMultiplier < 1f)
             {
-                EnemyController target = nearby[i];
-                if (target == null || !target.IsAlive) continue;
-
-                Vector2 delta = (Vector2)target.transform.position - position;
-                if (delta.magnitude < 0.7f) continue;
-
-                target.TakeDamage(new DamageInfo(damage * player.Stats.ChainDamage, delta.normalized, transform, gameObject));
-                hits++;
+                enemy.ApplySlow(SlowMultiplier, SlowDuration);
             }
 
-            if (hits > 0)
+            if (BurnDamagePerSecond > 0f)
             {
-                Utils.ParticleBurst.Spawn(position, new Color(0.6f, 0.85f, 1f), 4, 6f, 0.22f);
+                enemy.ApplyBurn(BurnDamagePerSecond, 3f);
             }
         }
 

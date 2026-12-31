@@ -78,6 +78,7 @@ namespace FizzForever.Combat
             if (_pool == null || amount <= 0f) return;
 
             GameObject go = _pool.Get(position + UnityEngine.Random.insideUnitCircle * 0.25f, Quaternion.identity);
+            go.transform.position = position + UnityEngine.Random.insideUnitCircle * 0.25f;
             TextMesh text = go.GetComponent<TextMesh>();
             text.text = Mathf.RoundToInt(amount).ToString();
             text.color = onPlayer ? new Color(1f, 0.35f, 0.35f) : (crit ? new Color(1f, 0.85f, 0.25f) : Color.white);
@@ -146,6 +147,13 @@ namespace FizzForever.Combat
             float t = 1f - _life / _duration;
             transform.position += _velocity * Time.deltaTime;
             _velocity.y = Mathf.Lerp(_velocity.y, 0.6f, Time.deltaTime * 3f);
+
+            // The camera is tilted, so the text has to be turned towards it.
+            Camera camera = Camera.main;
+            if (camera != null)
+            {
+                transform.rotation = Quaternion.LookRotation(camera.transform.position - transform.position, camera.transform.up);
+            }
 
             if (_text != null)
             {

@@ -59,6 +59,18 @@ namespace FizzForever.UI
             Text hint = UIFactory.CreateText(panel.transform, "Hint", "press ENTER", 22, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.55f));
             UIFactory.Place((RectTransform)hint.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(320f, 30f));
 
+            Image menuBackground = UIFactory.CreateImage(panel.transform, "MenuButton", Utils.SpriteFactory.Rounded, new Color(0.3f, 0.3f, 0.45f, 0.95f));
+            UIFactory.Place((RectTransform)menuBackground.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-190f, 60f), new Vector2(280f, 74f));
+            menuBackground.raycastTarget = true;
+
+            Text menuText = UIFactory.CreateText(menuBackground.transform, "Label", "MAIN MENU", 30, TextAnchor.MiddleCenter, Color.white);
+            UIFactory.Stretch((RectTransform)menuText.transform);
+            UIFactory.AddOutline(menuText, 2f);
+
+            Button menuButton = menuBackground.gameObject.AddComponent<Button>();
+            menuButton.targetGraphic = menuBackground;
+            menuButton.onClick.AddListener(OpenMenu);
+
             _root.gameObject.SetActive(false);
 
             if (GameManager.Instance != null)
@@ -92,10 +104,20 @@ namespace FizzForever.UI
                 "Level reached       " + summary.Level + "\n" +
                 "Enemies slain       " + summary.Kills + "\n" +
                 "Best kill streak    " + summary.BestStreak + "\n" +
-                "Gold collected      " + summary.Gold;
+                "Gold collected      " + summary.Gold + "\n" +
+                "Coins earned        " + summary.Coins;
 
             _root.gameObject.SetActive(true);
             Utils.ProceduralAudio.Play(summary.Victory ? Utils.ProceduralAudio.Victory : Utils.ProceduralAudio.GameOver, 0.6f);
+        }
+
+        private void OpenMenu()
+        {
+            _root.gameObject.SetActive(false);
+            if (Core.GameBootstrap.Instance != null)
+            {
+                Core.GameBootstrap.Instance.OpenMenu();
+            }
         }
 
         private void Update()

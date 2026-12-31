@@ -24,6 +24,9 @@ namespace FizzForever.Enemies
         public float HealthFraction => Health != null ? Health.HealthFraction : 0f;
         public Transform Transform => transform;
 
+        /// <summary>The gameplay position of the enemy.</summary>
+        public Vector2 Position => GameWorld.ToLocal2D(transform);
+
         private Vector2 _knockback;
         private float _attackTimer;
         private float _flashTimer;
@@ -34,8 +37,11 @@ namespace FizzForever.Enemies
         private float _burnTime;
         private float _burnDamagePerSecond;
         private float _burnTick;
+        private float _slowTime;
+        private float _slowMultiplier = 1f;
         private Color _baseColor = Color.white;
         private SpriteRenderer _shadowRenderer;
+        private SpriteRenderer _selectionRenderer;
         private readonly System.Collections.Generic.List<EnemyController> _neighbours = new System.Collections.Generic.List<EnemyController>();
 
         /// <summary>Creates an enemy of the given kind.</summary>
@@ -43,7 +49,7 @@ namespace FizzForever.Enemies
         {
             GameObject go = new GameObject("Enemy_" + kind);
             go.transform.SetParent(parent, false);
-            go.transform.position = position;
+            GameWorld.SetLocal2D(go.transform, position);
 
             EnemyController enemy = go.AddComponent<EnemyController>();
             enemy.Setup(kind, difficulty);
@@ -80,14 +86,14 @@ namespace FizzForever.Enemies
                 default: sprite = SpriteFactory.Blob; break;
             }
 
-            GameObject visual = new GameObject("Visual");
-            visual.transform.SetParent(transform, false);
-            visual.transform.localPosition = new Vector3(0f, 0.5f * Data.Scale, 0f);
-            visual.transform.localScale = Vector3.one * Data.Scale;
+            Transform billboard = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateBillboard(transform, "Visual", 0.5f * Data.Scale)
+                : transform;
 
-            BodyRenderer = visual.AddComponent<SpriteRenderer>();
+            BodyRenderer = billboard.gameObject.AddComponent<SpriteRenderer>();
             BodyRenderer.sprite = sprite;
-            BodyRenderer.sortingOrder = 5;
+            BodyRenderer.sortingOrder = 100;
+
             _baseColor = Data.Kind switch
             {
                 EnemyKind.Runner => new Color(1f, 0.72f, 0.25f),
@@ -98,18 +104,29 @@ namespace FizzForever.Enemies
             };
             BodyRenderer.color = _baseColor;
 
-            GameObject shadow = new GameObject("Shadow");
-            shadow.transform.SetParent(transform, false);
-            shadow.transform.localPosition = new Vector3(0f, 0.05f, 0.2f);
-            shadow.transform.localScale = new Vector3(1.05f * Data.Scale, 0.6f * Data.Scale, 1f);
-            _shadowRenderer = shadow.AddComponent<SpriteRenderer>();
+            Transform shadow = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateFlat(transform, "Shadow", 0.03f)
+                : transform;
+
+            _shadowRenderer = shadow.gameObject.AddComponent<SpriteRenderer>();
             _shadowRenderer.sprite = SpriteFactory.Shadow;
-            _shadowRenderer.color = new Color(0f, 0f, 0f, 0.35f);
-            _shadowRenderer.sortingOrder = 2;
+            _shadowRenderer.color = new Color(0f, 0f, 0f, 0.4f);
+            _shadowRenderer.sortingOrder = 99;
+
+            // Ring that lights up when the player targets this enemy.
+            Transform selection = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateFlat(transform, "Selection", 0.05f)
+                : transform;
+
+            _selectionRenderer = selection.gameObject.AddComponent<SpriteRenderer>();
+            _selectionRenderer.sprite = SpriteFactory.Ring;
+            _selectionRenderer.color = new Color(1f, 0.45f, 0.45f, 0.85f);
+            _selectionRenderer.sortingOrder = 98;
+            _selectionRenderer.enabled = false;
 
             if (!Data.IsBoss)
             {
-                HealthBar = WorldHealthBar.Create(transform, 0.85f * Data.Scale, 0.13f,
+                HealthBar = WorldHealthBar.Create(transform, 0.9f * Data.Scale, 0.13f,
                     new Color(0.08f, 0.05f, 0.07f, 0.8f), new Color(0.95f, 0.35f, 0.3f), 1.15f * Data.Scale);
             }
         }
@@ -136,18 +153,23 @@ namespace FizzForever.Enemies
                 }
             }
 
-            Vector2 toPlayer = (Vector2)player.transform.position - (Vector2)transform.position;
+            if (_slowTime > 0f)
+            {
+                _slowTime -= dt;
+                if (_slowTime <= 0f) _slowMultiplier = 1f;
+            }
+
+            Vector2 toPlayer = player.Position - Position;
             float distance = toPlayer.magnitude;
             Vector2 direction = distance > 0.01f ? toPlayer / distance : Vector2.right;
 
-            float speed = Data.MoveSpeed;
+            float speed = Data.MoveSpeed * _slowMultiplier;
             if (_enraged) speed *= 1.35f;
 
             Vector2 desired = Vector2.zero;
 
             if (Data.Ranged)
             {
-                // Casters keep their distance and fire from range.
                 if (distance < Data.PreferredDistance - 1f)
                 {
                     desired = -direction * 0.85f;
@@ -166,7 +188,6 @@ namespace FizzForever.Enemies
                 desired = direction;
             }
 
-            // Boss charge: a burst of speed straight at the player.
             if (Data.IsBoss)
             {
                 _chargeTimer -= dt;
@@ -187,15 +208,15 @@ namespace FizzForever.Enemies
             Vector2 separation = ComputeSeparation();
             Vector2 velocity = desired * speed + separation * 2.6f + _knockback;
 
-            Vector2 position = (Vector2)transform.position + velocity * dt;
+            Vector2 next = Position + velocity * dt;
 
             if (Arena.Instance != null)
             {
-                position = (Vector2)Arena.Instance.ClampToBounds(position, Radius);
-                position = (Vector2)Arena.Instance.PushOutOfObstacles(position, Radius);
+                next = (Vector2)Arena.Instance.ClampToBounds(next, Radius);
+                next = (Vector2)Arena.Instance.PushOutOfObstacles(next, Radius);
             }
 
-            transform.position = new Vector3(position.x, position.y, transform.position.z);
+            GameWorld.SetLocal2D(transform, next);
 
             _knockback = Vector2.Lerp(_knockback, Vector2.zero, Mathf.Clamp01(dt * 6f));
 
@@ -204,11 +225,25 @@ namespace FizzForever.Enemies
             if (BodyRenderer != null)
             {
                 float bob = Mathf.Sin(_bobTime) * 0.06f;
-                BodyRenderer.transform.localPosition = new Vector3(0f, 0.5f * Data.Scale + bob, 0f);
-                BodyRenderer.sortingOrder = 100 + Mathf.RoundToInt(-transform.position.y * 4f);
+                BodyRenderer.transform.localPosition = new Vector3(0f, 0f, 0.5f * Data.Scale + bob);
+                BodyRenderer.sortingOrder = 100 + Mathf.RoundToInt(Position.y * 4f);
             }
 
-            // Flash when hit
+            if (_selectionRenderer != null)
+            {
+                bool targeted = player.Input != null && player.Input.AttackTarget == this;
+                if (_selectionRenderer.enabled != targeted)
+                {
+                    _selectionRenderer.enabled = targeted;
+                }
+
+                if (targeted)
+                {
+                    float pulse = 1.1f + Mathf.Sin(Time.time * 8f) * 0.12f;
+                    _selectionRenderer.transform.localScale = new Vector3(pulse, pulse, 1f);
+                }
+            }
+
             if (_flashTimer > 0f)
             {
                 _flashTimer -= dt;
@@ -217,13 +252,12 @@ namespace FizzForever.Enemies
 
             // Attacks
             _attackTimer -= dt;
-            if (distance <= Radius + player.Radius + 0.1f && !Data.Ranged)
+            if (distance <= Radius + player.Radius + 0.15f && !Data.Ranged)
             {
                 if (_attackTimer <= 0f)
                 {
                     _attackTimer = Data.AttackInterval;
-                    DamageInfo info = new DamageInfo(Data.Damage, direction, transform, gameObject);
-                    player.TakeHit(info);
+                    player.TakeHit(new DamageInfo(Data.Damage, direction, transform, gameObject));
                 }
             }
             else if (Data.Ranged && distance <= Data.ProjectileRange)
@@ -240,8 +274,8 @@ namespace FizzForever.Enemies
         {
             if (ProjectileManager.Instance == null) return;
 
-            Vector2 origin = (Vector2)transform.position + Vector2.up * 0.6f;
-            Vector2 target = (Vector2)player.transform.position + Vector2.up * 0.5f;
+            Vector2 origin = Position + direction.normalized * 0.5f;
+            Vector2 target = player.Position;
             Vector2 shotDirection = (target - origin).normalized;
 
             ProjectileManager.Instance.Spawn(
@@ -259,16 +293,18 @@ namespace FizzForever.Enemies
         private Vector2 ComputeSeparation()
         {
             _neighbours.Clear();
-            EnemyRegistry.FindInRadius(transform.position, 1.6f, _neighbours);
+            EnemyRegistry.FindInRadius(transform.position, 1.8f, _neighbours);
 
             Vector2 push = Vector2.zero;
             int count = 0;
+            Vector2 self = Position;
+
             for (int i = 0; i < _neighbours.Count; i++)
             {
                 EnemyController other = _neighbours[i];
                 if (other == this || other == null) continue;
 
-                Vector2 delta = (Vector2)transform.position - (Vector2)other.transform.position;
+                Vector2 delta = self - other.Position;
                 float sqr = delta.sqrMagnitude;
                 float minDistance = Radius + other.Radius;
                 if (sqr >= minDistance * minDistance || sqr < 0.0001f) continue;
@@ -292,6 +328,20 @@ namespace FizzForever.Enemies
             }
         }
 
+        /// <summary>Slows the enemy down for a while.</summary>
+        public void ApplySlow(float multiplier, float duration)
+        {
+            _slowMultiplier = Mathf.Min(_slowMultiplier, multiplier);
+            _slowTime = Mathf.Max(_slowTime, duration);
+        }
+
+        /// <summary>Sets the enemy on fire.</summary>
+        public void ApplyBurn(float damagePerSecond, float duration)
+        {
+            _burnDamagePerSecond = Mathf.Max(_burnDamagePerSecond, damagePerSecond);
+            _burnTime = Mathf.Max(_burnTime, duration);
+        }
+
         private void OnDamaged(DamageInfo info, float remaining)
         {
             _flashTimer = 0.09f;
@@ -310,8 +360,7 @@ namespace FizzForever.Enemies
 
                 if (player.Stats.BurnChance > 0f && Random.value < player.Stats.BurnChance)
                 {
-                    _burnTime = 3f;
-                    _burnDamagePerSecond = Mathf.Max(1f, player.Stats.BurnDamage);
+                    ApplyBurn(Mathf.Max(1f, player.Stats.BurnDamage), 3f);
                 }
             }
 
@@ -332,12 +381,13 @@ namespace FizzForever.Enemies
                 GameManager.Instance.RegisterKill(Data.Gold, Data.IsBoss);
             }
 
-            XpOrb.Spawn(transform.position, Data.Experience, 0);
+            XpOrb.Spawn(Position, Data.Experience, 0);
             ParticleBurst.Spawn(transform.position + Vector3.up * 0.4f, _baseColor, Data.IsBoss ? 34 : 9, Data.IsBoss ? 9f : 5f);
 
             if (HealthBar != null) HealthBar.SetVisible(false);
             if (BodyRenderer != null) BodyRenderer.enabled = false;
             if (_shadowRenderer != null) _shadowRenderer.enabled = false;
+            if (_selectionRenderer != null) _selectionRenderer.enabled = false;
 
             if (Data.IsBoss)
             {

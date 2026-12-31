@@ -17,11 +17,11 @@ namespace FizzForever.Enemies
 
         [Header("Spawning")]
         public float FirstDelay = 2.5f;
-        public float BaseInterval = 1.5f;
-        public float MinInterval = 0.32f;
+        public float BaseInterval = 1.6f;
+        public float MinInterval = 0.36f;
         public int BaseCount = 3;
-        public int MaxCount = 26;
-        public int MaxAlive = 140;
+        public int MaxCount = 24;
+        public int MaxAlive = 130;
 
         [Header("Milestones")]
         public float WaveInterval = 45f;
@@ -41,9 +41,16 @@ namespace FizzForever.Enemies
         {
             Instance = this;
 
-            GameObject root = new GameObject("Enemies");
-            root.transform.SetParent(transform, false);
-            EnemyRoot = root.transform;
+            if (GameWorld.Instance != null)
+            {
+                EnemyRoot = GameWorld.Instance.ActorRoot;
+            }
+            else
+            {
+                GameObject root = new GameObject("Enemies");
+                root.transform.SetParent(transform, false);
+                EnemyRoot = root.transform;
+            }
         }
 
         private void OnDestroy()
@@ -99,7 +106,7 @@ namespace FizzForever.Enemies
 
         private float ComputeInterval(float difficulty)
         {
-            float interval = BaseInterval - difficulty * 0.12f;
+            float interval = BaseInterval - difficulty * 0.13f;
             return Mathf.Max(MinInterval, interval);
         }
 
@@ -107,7 +114,7 @@ namespace FizzForever.Enemies
         {
             if (EnemyRegistry.Count >= MaxAlive) return;
 
-            int count = Mathf.Clamp(Mathf.RoundToInt(BaseCount + difficulty * 2.4f), 1, MaxCount);
+            int count = Mathf.Clamp(Mathf.RoundToInt(BaseCount + difficulty * 2.2f), 1, MaxCount);
             for (int i = 0; i < count; i++)
             {
                 EnemyKind kind = PickKind(difficulty);
@@ -128,15 +135,14 @@ namespace FizzForever.Enemies
         private EnemyController CreateEnemy(EnemyKind kind, float difficulty)
         {
             Vector2 position = FindSpawnPoint();
-            EnemyController enemy = EnemyController.Create(kind, position, difficulty, EnemyRoot);
-            return enemy;
+            return EnemyController.Create(kind, position, difficulty, EnemyRoot);
         }
 
         private void SpawnBoss(float difficulty, bool finalBoss)
         {
             if (EnemyRegistry.Count >= MaxAlive) return;
 
-            Vector2 position = FindSpawnPoint(10f);
+            Vector2 position = FindSpawnPoint(9f);
             EnemyController boss = EnemyController.Create(EnemyKind.Boss, position, difficulty, EnemyRoot);
 
             if (finalBoss)
@@ -197,19 +203,48 @@ namespace FizzForever.Enemies
             }
         }
 
+        /// <summary>
+        /// Finds a spot just outside of what the player can see, but inside the
+        /// arena walls.
+        /// </summary>
         private Vector2 FindSpawnPoint(float radiusOverride = 0f)
         {
             PlayerController player = PlayerController.Instance;
-            Vector2 center = player != null ? (Vector2)player.transform.position : Vector2.zero;
+            Vector2 center = player != null ? player.Position : Vector2.zero;
 
-            float radius = radiusOverride;
-            if (radius <= 0f)
+            Vector2 point;
+
+            if (radiusOverride > 0f)
             {
-                radius = CameraRig.Instance != null ? CameraRig.Instance.ViewRadius + Random.Range(1.5f, 4f) : 16f;
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                point = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radiusOverride;
             }
+            else
+            {
+                CameraRig rig = CameraRig.Instance;
+                if (rig == null)
+                {
+                    float angle = Random.Range(0f, Mathf.PI * 2f);
+                    point = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 18f;
+                }
+                else
+                {
+                    rig.GetGroundViewBounds(out Vector2 min, out Vector2 max);
+                    float margin = 2.5f;
 
-            float angle = Random.Range(0f, Mathf.PI * 2f);
-            Vector2 point = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                    // Pick a random side of the visible rectangle and step just
+                    // outside of it.
+                    int side = Random.Range(0, 4);
+                    float t = Random.Range(0f, 1f);
+                    switch (side)
+                    {
+                        case 0: point = new Vector2(Mathf.Lerp(min.x, max.x, t), max.y + margin); break;
+                        case 1: point = new Vector2(Mathf.Lerp(min.x, max.x, t), min.y - margin); break;
+                        case 2: point = new Vector2(min.x - margin, Mathf.Lerp(min.y, max.y, t)); break;
+                        default: point = new Vector2(max.x + margin, Mathf.Lerp(min.y, max.y, t)); break;
+                    }
+                }
+            }
 
             if (Arena.Instance != null)
             {

@@ -19,6 +19,7 @@ namespace FizzForever.Core
         public int Level;
         public int Gold;
         public int BestStreak;
+        public int Coins;
         public bool Victory;
     }
 }

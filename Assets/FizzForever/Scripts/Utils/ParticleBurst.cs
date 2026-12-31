@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FizzForever.View;
 using UnityEngine;
 
 namespace FizzForever.Utils
@@ -13,22 +14,39 @@ namespace FizzForever.Utils
         private static readonly List<Particle> _active = new List<Particle>();
         private static Transform _root;
 
-        /// <summary>Creates a burst of particles at the given position.</summary>
-        public static void Spawn(Vector3 position, Color color, int count, float speed = 6f, float size = 0.32f)
+        private static Transform Root
+        {
+            get
+            {
+                if (_root == null)
+                {
+                    if (GameWorld.Instance != null)
+                    {
+                        _root = GameWorld.Instance.EffectRoot;
+                    }
+                    else
+                    {
+                        GameObject go = new GameObject("Particles");
+                        Object.DontDestroyOnLoad(go);
+                        _root = go.transform;
+                    }
+                }
+
+                return _root;
+            }
+        }
+
+        /// <summary>Creates a burst of particles at the given world position.</summary>
+        public static void Spawn(Vector3 worldPosition, Color color, int count, float speed = 6f, float size = 0.32f)
         {
             if (count <= 0) return;
 
-            if (_root == null)
-            {
-                GameObject root = new GameObject("Particles");
-                Object.DontDestroyOnLoad(root);
-                _root = root.transform;
-            }
+            Vector2 local = GameWorld.ToLocal(worldPosition);
 
             for (int i = 0; i < count; i++)
             {
                 Particle particle = Get();
-                particle.Launch(position, color, speed, size);
+                particle.Launch(local, color, speed, size);
             }
         }
 
@@ -44,7 +62,7 @@ namespace FizzForever.Utils
             if (particle == null)
             {
                 GameObject go = new GameObject("Particle");
-                go.transform.SetParent(_root, false);
+                go.transform.SetParent(Root, false);
                 particle = go.AddComponent<Particle>();
                 particle.Prepare();
             }
@@ -73,15 +91,19 @@ namespace FizzForever.Utils
         /// <summary>Creates the sprite renderer of the particle.</summary>
         public void Prepare()
         {
-            _renderer = gameObject.AddComponent<SpriteRenderer>();
+            Transform billboard = GameWorld.Instance != null
+                ? GameWorld.Instance.CreateBillboard(transform, "Quad", 0.3f)
+                : transform;
+
+            _renderer = billboard.gameObject.AddComponent<SpriteRenderer>();
             _renderer.sprite = SpriteFactory.Spark;
             _renderer.sortingOrder = 300;
         }
 
         /// <summary>Starts the particle.</summary>
-        public void Launch(Vector3 position, Color color, float speed, float size)
+        public void Launch(Vector2 position, Color color, float speed, float size)
         {
-            transform.position = position;
+            GameWorld.SetLocal2D(transform, position);
             _color = color;
             _size = size;
             _duration = Random.Range(0.32f, 0.6f);
@@ -108,7 +130,8 @@ namespace FizzForever.Utils
                 return;
             }
 
-            transform.position += (Vector3)(_velocity * Time.deltaTime);
+            Vector2 position = GameWorld.ToLocal2D(transform) + _velocity * Time.deltaTime;
+            GameWorld.SetLocal2D(transform, position);
             _velocity *= 1f - Mathf.Clamp01(Time.deltaTime * 3.2f);
 
             if (_renderer != null)
@@ -117,7 +140,7 @@ namespace FizzForever.Utils
                 Color color = _color;
                 color.a = t;
                 _renderer.color = color;
-                transform.localScale = Vector3.one * (_size * (0.4f + t * 0.8f));
+                _renderer.transform.localScale = Vector3.one * (_size * (0.4f + t * 0.8f));
             }
         }
     }

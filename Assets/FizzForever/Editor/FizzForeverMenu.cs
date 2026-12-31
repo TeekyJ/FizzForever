@@ -20,7 +20,7 @@ namespace FizzForever.EditorTools
         [MenuItem("FizzForever/Add Bootstrap To Scene")]
         public static void AddBootstrapToScene()
         {
-            if (Object.FindFirstObjectByType<GameBootstrap>() != null)
+            if (UnityEngine.Object.FindFirstObjectByType<GameBootstrap>() != null)
             {
                 Debug.Log("FizzForever: the scene already contains a bootstrap object.");
                 return;

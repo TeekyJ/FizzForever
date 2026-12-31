@@ -89,7 +89,7 @@ namespace FizzForever.Combat
                 Vector2 toTarget = GameWorld.ToLocal2D(_target) - Position;
                 if (toTarget.sqrMagnitude > 0.01f)
                 {
-                    _direction = Vector2.RotateTowards(_direction, toTarget.normalized, HomingTurn * dt);
+                    _direction = Utils.Math2.RotateTowards(_direction, toTarget.normalized, HomingTurn * dt);
                 }
             }
 

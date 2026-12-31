@@ -77,8 +77,9 @@ namespace FizzForever.Combat
         {
             if (_pool == null || amount <= 0f) return;
 
-            GameObject go = _pool.Get(position + UnityEngine.Random.insideUnitCircle * 0.25f, Quaternion.identity);
-            go.transform.position = position + UnityEngine.Random.insideUnitCircle * 0.25f;
+            Vector3 offset = (Vector3)(UnityEngine.Random.insideUnitCircle * 0.25f);
+            GameObject go = _pool.Get(position + offset, Quaternion.identity);
+            go.transform.position = position + offset;
             TextMesh text = go.GetComponent<TextMesh>();
             text.text = Mathf.RoundToInt(amount).ToString();
             text.color = onPlayer ? new Color(1f, 0.35f, 0.35f) : (crit ? new Color(1f, 0.85f, 0.25f) : Color.white);

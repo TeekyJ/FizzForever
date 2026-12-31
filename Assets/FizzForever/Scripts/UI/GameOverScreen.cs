@@ -1,6 +1,6 @@
 using FizzForever.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using Keyboard = UnityEngine.InputSystem.Keyboard;
 using UnityEngine.UI;
 
 namespace FizzForever.UI

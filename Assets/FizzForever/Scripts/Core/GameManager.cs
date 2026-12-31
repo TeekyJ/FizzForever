@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using Keyboard = UnityEngine.InputSystem.Keyboard;
 
 namespace FizzForever.Core
 {
@@ -62,7 +63,7 @@ namespace FizzForever.Core
         {
             float unscaled = Time.unscaledDeltaTime;
 
-            Keyboard keyboard = UnityEngine.InputSystem.Keyboard.current;
+            Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             {
                 TogglePause();

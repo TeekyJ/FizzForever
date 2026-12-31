@@ -3,7 +3,7 @@ using FizzForever.Core;
 using FizzForever.Player;
 using FizzForever.Progression;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using Keyboard = UnityEngine.InputSystem.Keyboard;
 using UnityEngine.UI;
 
 namespace FizzForever.UI

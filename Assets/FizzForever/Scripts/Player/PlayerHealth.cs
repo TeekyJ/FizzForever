@@ -49,8 +49,8 @@ namespace FizzForever.Player
 
                 if (info.Amount <= 0f)
                 {
-                    Damaged?.Invoke(info, Current);
-                    Changed?.Invoke(Current);
+                    RaiseDamaged(info, Current);
+                    RaiseChanged(Current);
                     return;
                 }
             }

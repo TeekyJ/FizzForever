@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FizzForever.Core;
 using FizzForever.Player;
+using FizzForever.Utils;
 using FizzForever.View;
 using UnityEngine;
 
@@ -17,7 +18,7 @@ namespace FizzForever.Enemies
         private static Transform _root;
 
         public float Value { get; private set; } = 1f;
-        public float Gold { get; private set; }
+        public int Gold { get; private set; }
 
         private SpriteRenderer _renderer;
         private float _life;

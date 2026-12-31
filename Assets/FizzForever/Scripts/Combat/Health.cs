@@ -22,7 +22,7 @@ namespace FizzForever.Combat
         [Tooltip("Health restored per second.")]
         public float Regen;
 
-        public float Current { get; protected set; }
+        public float Current { get; set; }
         public bool IsDead { get; protected set; }
         public float HealthFraction => MaxHealth > 0f ? Mathf.Clamp01(Current / MaxHealth) : 0f;
 
@@ -33,6 +33,18 @@ namespace FizzForever.Combat
         public event Action<float> Healed;
         public event Action<DamageInfo> Died;
         public event Action<float> Changed;
+
+        /// <summary>Raises the damaged event, only the declaring type may do that.</summary>
+        protected void RaiseDamaged(DamageInfo info, float remaining)
+        {
+            Damaged?.Invoke(info, remaining);
+        }
+
+        /// <summary>Raises the changed event, only the declaring type may do that.</summary>
+        protected void RaiseChanged(float current)
+        {
+            Changed?.Invoke(current);
+        }
 
         private float _invulnerableUntil;
         private float _regenAccumulator;
@@ -79,8 +91,8 @@ namespace FizzForever.Combat
             Current = Mathf.Max(0f, Current - amount);
             _invulnerableUntil = Time.time + InvulnerabilityTime;
 
-            Damaged?.Invoke(info, Current);
-            Changed?.Invoke(Current);
+            RaiseDamaged(info, Current);
+            RaiseChanged(Current);
 
             if (Current <= 0f)
             {
@@ -97,7 +109,7 @@ namespace FizzForever.Combat
             if (Current <= before) return;
 
             Healed?.Invoke(Current - before);
-            Changed?.Invoke(Current);
+            RaiseChanged(Current);
         }
 
         /// <summary>Changes the maximum health, optionally healing the difference.</summary>
@@ -113,7 +125,7 @@ namespace FizzForever.Combat
                 Current = Mathf.Min(Current, MaxHealth);
             }
 
-            Changed?.Invoke(Current);
+            RaiseChanged(Current);
         }
 
         /// <summary>Removes health without any of the hit reactions (used by dots).</summary>
@@ -121,7 +133,7 @@ namespace FizzForever.Combat
         {
             if (IsDead) return;
             Current = Mathf.Max(0f, Current - amount);
-            Changed?.Invoke(Current);
+            RaiseChanged(Current);
             if (Current <= 0f)
             {
                 IsDead = true;

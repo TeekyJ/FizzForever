@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using FizzForever.Combat;
 using FizzForever.Core;
 using FizzForever.Enemies;
 using FizzForever.Utils;
 using FizzForever.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace FizzForever.Player
 {
@@ -83,7 +85,7 @@ namespace FizzForever.Player
 
             for (int i = 0; i < _abilities.Count; i++)
             {
-                Key key = ResolveKey(keyboard, _abilities[i].Key);
+                KeyControl key = ResolveKey(keyboard, _abilities[i].Key);
                 if (key != null && key.wasPressedThisFrame)
                 {
                     TryActivate(_abilities[i]);
@@ -91,7 +93,7 @@ namespace FizzForever.Player
             }
         }
 
-        private static Key ResolveKey(Keyboard keyboard, string name)
+        private static KeyControl ResolveKey(Keyboard keyboard, string name)
         {
             switch (name)
             {

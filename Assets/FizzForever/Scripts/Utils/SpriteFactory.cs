@@ -34,7 +34,7 @@ namespace FizzForever.Utils
         {
             get
             {
-                if (_white == null) _white = CreateSolid(8, 8, Color.white);
+                if (_white == null) _white = CreateSolid(8, Color.white);
                 return _white;
             }
         }
@@ -44,7 +44,7 @@ namespace FizzForever.Utils
         {
             get
             {
-                if (_rounded == null) _rounded = CreateRoundedRect(32, 32, 8f, Color.white);
+                if (_rounded == null) _rounded = CreateRoundedRect(32, 8f, Color.white);
                 return _rounded;
             }
         }
@@ -730,19 +730,19 @@ namespace FizzForever.Utils
                         float distance = float.MinValue;
                         for (int i = 0; i < points.Length; i++)
                         {
-                            Vector2 a = points[i];
-                            Vector2 b = points[(i + 1) % points.Length];
-                            Vector2 edge = b - a;
+                            Vector2 pa = points[i];
+                            Vector2 pb = points[(i + 1) % points.Length];
+                            Vector2 edge = pb - pa;
                             float len = edge.magnitude;
                             if (len < 0.0001f) continue;
-                            float cross = (edge.x * (p.y - a.y) - edge.y * (p.x - a.x)) / len;
+                            float cross = (edge.x * (p.y - pa.y) - edge.y * (p.x - pa.x)) / len;
                             distance = Mathf.Max(distance, cross);
                         }
 
-                        float a = Mathf.Clamp01(0.5f - distance);
-                        if (a <= 0f) continue;
+                        float alpha = Mathf.Clamp01(0.5f - distance);
+                        if (alpha <= 0f) continue;
                         Color col = color;
-                        col.a *= a;
+                        col.a *= alpha;
                         Blend(x, y, col);
                     }
                 }

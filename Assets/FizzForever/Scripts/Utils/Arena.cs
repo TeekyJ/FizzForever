@@ -64,7 +64,11 @@ namespace FizzForever.Utils
             renderer.sortingOrder = -100;
             renderer.color = Color.white;
 
-            // Neon grid on top of the ground.
+            // Neon tint over the whole ground. The sprite is a single solid
+            // colour, so one quad stretched to the arena looks identical to
+            // tiling it. Tiling it instead (SpriteDrawMode.Tiled over ~92 units
+            // of an 8px sprite) makes Unity generate hundreds of thousands of
+            // tiny quads and fail with "Cannot generate 9 slice ... too big".
             GameObject grid = new GameObject("Grid");
             grid.transform.SetParent(ground.transform, false);
             grid.transform.localPosition = new Vector3(0f, 0f, 0.01f);
@@ -72,9 +76,13 @@ namespace FizzForever.Utils
             gridRenderer.sprite = SpriteFactory.White;
             gridRenderer.color = new Color(0.55f, 0.85f, 1f, 0.05f);
             gridRenderer.sortingOrder = -99;
-            gridRenderer.drawMode = SpriteDrawMode.Tiled;
-            gridRenderer.size = new Vector2(HalfSize * 2f, HalfSize * 2f);
-            gridRenderer.tileMode = SpriteTileMode.Continuous;
+            gridRenderer.drawMode = SpriteDrawMode.Simple;
+
+            Vector2 spriteSize = gridRenderer.sprite.bounds.size;
+            grid.transform.localScale = new Vector3(
+                HalfSize * 2f / spriteSize.x,
+                HalfSize * 2f / spriteSize.y,
+                1f);
         }
 
         private void BuildWalls()

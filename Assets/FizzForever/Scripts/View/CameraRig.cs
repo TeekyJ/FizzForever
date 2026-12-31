@@ -34,6 +34,8 @@ namespace FizzForever.View
         private float _shake;
         private float _distance;
         private float _fovPunch;
+        private Vector3 _focus;
+        private bool _focusReady;
 
         private void Awake()
         {
@@ -94,8 +96,11 @@ namespace FizzForever.View
             float desiredDistance = Mathf.Min(MaxDistance, BaseDistance + (level - 1) * DistancePerLevel);
             _distance = Mathf.Lerp(_distance, desiredDistance, Mathf.Clamp01(dt * 1.8f));
 
-            // Follow the player on the ground plane only.
-            Vector3 focus = transform.position;
+            // Follow the player on the ground plane only. The focus point is
+            // tracked on its own: smoothing from the camera position instead
+            // (which sits _distance units behind the focus) makes the camera
+            // run away from the arena until the arena is past the far clip plane.
+            Vector3 focus = _focus;
             if (Target != null)
             {
                 Vector3 targetPosition = Target.position;
@@ -114,7 +119,14 @@ namespace FizzForever.View
                 }
 
                 Vector3 desired = new Vector3(targetPosition.x, 0f, targetPosition.z);
-                focus = Vector3.SmoothDamp(transform.position, desired, ref _velocity, SmoothTime, Mathf.Infinity, dt);
+                if (!_focusReady)
+                {
+                    _focus = desired;
+                    _focusReady = true;
+                }
+
+                _focus = Vector3.SmoothDamp(_focus, desired, ref _velocity, SmoothTime, Mathf.Infinity, dt);
+                focus = _focus;
             }
 
             float height = _distance * Mathf.Tan(GameWorld.CameraPitch * Mathf.Deg2Rad);
@@ -129,7 +141,7 @@ namespace FizzForever.View
             }
 
             transform.position = cameraPosition;
-            transform.rotation = Quaternion.Euler(-GameWorld.CameraPitch, 0f, 0f);
+            transform.rotation = GameWorld.CameraRotation;
 
             _fovPunch = Mathf.Max(0f, _fovPunch - dt * 3f);
             _camera.fieldOfView = BaseFieldOfView + _fovPunch + _shake * 1.5f;
